@@ -1,5 +1,6 @@
 import { api, ApiError } from '@/lib/api-client'
 import { isDemoPortfolio } from '@/lib/demo'
+import { downloadApiFile } from '@/lib/download'
 import { defaultFolderId, fromApiFolderId } from '@/lib/folders'
 import { mockDelay } from '@/lib/mock'
 import { CURRENCY, MOCK_ADDRESSES, MOCK_ASSETS, MOCK_CRYPTO, POPULAR, USD_RATES } from './mock-data'
@@ -119,6 +120,12 @@ export const getAssetsOverview = async (portfolioId: string): Promise<AssetsOver
   }, 0)
   const before = total - amount
   return later({ currency: CURRENCY, total, change: { amount, pct: before > 0 ? (amount / before) * 100 : 0 } })
+}
+
+/** Downloads every asset in the portfolio as a CSV file (the API's export; the demo portfolios have none). */
+export const exportAssets = async (portfolioId: string) => {
+  if (isDemoPortfolio(portfolioId)) throw new ApiError(0, { message: 'Exports work for your own portfolios, not the sample ones' })
+  await downloadApiFile(`/portfolios/${portfolioId}/assets/export`, 'assets.csv')
 }
 
 /** A folder's assets; no folder (or the demo's "All Assets") lists every asset in the portfolio. */

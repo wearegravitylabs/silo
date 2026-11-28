@@ -130,8 +130,8 @@ export function uploadWithProgress<T>(path: string, file: File, onProgress: (pro
   })
 }
 
-/** Calls the Silo API and returns the unwrapped `data` payload. Throws ApiError on failure. */
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** A request as the signed-in user: the access token is fetched or refreshed as needed. */
+async function authorized(path: string, options: RequestOptions) {
   const isAuthCall = path.startsWith('/auth/')
   // After a reload only the refresh token is left: get an access token before the first call rather than after its 401.
   if (!isAuthCall && !getAccessToken() && hasSession()) await refreshAccessToken()
@@ -144,9 +144,32 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     else if (refreshed === 'network') throw connectionError()
     else expireSession()
   }
-  const json = (await res.json().catch(() => null)) as Envelope<T> | null
+  return res
+}
+
+/** The error for a failed response, from the API's envelope when there is one. */
+async function failure(res: Response) {
+  const json = (await res.json().catch(() => null)) as Envelope<unknown> | null
   // A 5xx without the API's envelope comes from the proxy in front of it: the API itself is down.
-  if (!json && res.status >= 500) throw connectionError()
-  if (!res.ok || json?.error) throw new ApiError(res.status, json?.error)
+  return !json && res.status >= 500 ? connectionError() : new ApiError(res.status, json?.error)
+}
+
+/** Calls the Silo API and returns the unwrapped `data` payload. Throws ApiError on failure. */
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const res = await authorized(path, options)
+  if (!res.ok) throw await failure(res)
+  const json = (await res.json().catch(() => null)) as Envelope<T> | null
+  if (json?.error) throw new ApiError(res.status, json.error)
   return json?.data as T
+}
+
+/**
+ * Fetches a file the API sends as it is (a CSV export, say), with the name it gives it (Content-Disposition), or
+ * `fallbackName`. Throws ApiError on failure, like `api`.
+ */
+export async function apiFile(path: string, fallbackName: string, options: RequestOptions = {}) {
+  const res = await authorized(path, options)
+  if (!res.ok) throw await failure(res)
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
+  return { blob: await res.blob(), fileName: name ?? fallbackName }
 }

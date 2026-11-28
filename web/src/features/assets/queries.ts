@@ -5,6 +5,7 @@ import {
   createAsset,
   createValuedAsset,
   deleteAsset,
+  exportAssets,
   getAssetsOverview,
   listAssets,
   moveAsset,
@@ -91,3 +92,6 @@ export const useAssetMutations = (portfolioId: string) => {
     }),
   }
 }
+
+/** Downloads the portfolio's assets as a CSV file. */
+export const useExportAssets = (portfolioId: string) => useMutation({ mutationFn: () => exportAssets(portfolioId) })

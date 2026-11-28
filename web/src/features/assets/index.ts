@@ -15,5 +15,6 @@ export {
   useAssetMutations,
   useAssets,
   useAssetsOverview,
+  useExportAssets,
 } from './queries'
 export type { AssetItem } from './types'

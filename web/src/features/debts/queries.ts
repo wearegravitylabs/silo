@@ -9,6 +9,7 @@ import {
   deleteDebtDocument,
   deleteDebtNote,
   deleteDebtRule,
+  exportDebts,
   getDebtChart,
   getDebtsOverview,
   listDebtDocuments,
@@ -159,3 +160,6 @@ export const useDebtDocumentMutations = (portfolioId: string, debtId: string) =>
     remove: useMutation({ mutationFn: (docId: string) => deleteDebtDocument(portfolioId, debtId, docId), onSuccess }),
   }
 }
+
+/** Downloads the portfolio's debts as a CSV file. */
+export const useExportDebts = (portfolioId: string) => useMutation({ mutationFn: () => exportDebts(portfolioId) })

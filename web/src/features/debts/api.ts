@@ -1,5 +1,6 @@
-import { api } from '@/lib/api-client'
+import { api, ApiError } from '@/lib/api-client'
 import { isDemoPortfolio } from '@/lib/demo'
+import { downloadApiFile } from '@/lib/download'
 import { defaultFolderId, fromApiFolderId } from '@/lib/folders'
 import {
   createRule,
@@ -78,6 +79,12 @@ export const getDebtsOverview = async (portfolioId: string, currency: string): P
   if (portfolioId === 'demo') return later({ ...MOCK_OVERVIEW, total: MOCK_OVERVIEW.total + extra })
   // A new portfolio's debt all arrived this month: the change is the whole total (+100%).
   return later(extra > 0 ? { currency, total: extra, change: { amount: extra, pct: 100 } } : emptyOverview(currency))
+}
+
+/** Downloads every debt in the portfolio as a CSV file (the API's export; the demo portfolios have none). */
+export const exportDebts = async (portfolioId: string) => {
+  if (isDemoPortfolio(portfolioId)) throw new ApiError(0, { message: 'Exports work for your own portfolios, not the sample ones' })
+  await downloadApiFile(`${debtsPath(portfolioId)}/export`, 'debts.csv')
 }
 
 /** A folder's debts; no folder (or the demo's "All Debts") lists every debt in the portfolio. */

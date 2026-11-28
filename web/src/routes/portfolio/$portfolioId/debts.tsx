@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { ExportDialog } from '@/components/export-dialog'
+import { getErrorMessage } from '@/lib/api-client'
+import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AddDebtSheet,
@@ -16,6 +17,7 @@ import {
   useDeleteDebt,
   useRefileDebtFolder,
   type Debt,
+  useExportDebts,
 } from '@/features/debts'
 import { FolderFormDialog, foldersQuery, FolderTabs, useFolderMutations, useFolders } from '@/features/folders'
 import { useAskSiloAi } from '@/features/silo-ai'
@@ -78,6 +80,7 @@ function DebtsPage() {
   const { create: createFolder } = useFolderMutations(portfolioId, 'debt')
   const ask = useAskSiloAi()
   const [exporting, setExporting] = useState(false)
+  const exportFile = useExportDebts(portfolioId)
   // The opened debt outlives `open` so the panel can animate closed; `n` gives each opening a fresh panel.
   const [panel, setPanel] = useState<{ id: string; addingRule: boolean; open: boolean; n: number } | null>(null)
   const openPanel = (id: string, addingRule: boolean) => setPanel((p) => ({ id, addingRule, open: true, n: (p?.n ?? 0) + 1 }))
@@ -175,8 +178,18 @@ function DebtsPage() {
         onOpenChange={setCreating}
         onAdded={() => toast.success('Debt has been added successfully!')}
       />
-      {/* TODO: generate the file once there's an export endpoint; UI only for now. */}
-      <ExportDialog title="Export Debt" open={exporting} onOpenChange={setExporting} />
+      <ExportDialog
+        title="Export Debt"
+        formats={CSV_ONLY}
+        open={exporting}
+        onOpenChange={setExporting}
+        onExport={() =>
+          exportFile.mutate(undefined, {
+            onSuccess: () => toast.success('Your debts have been downloaded'),
+            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your debts. Try again.')),
+          })
+        }
+      />
     </DebtsShell>
   )
 }

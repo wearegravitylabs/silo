@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { ExportDialog } from '@/components/export-dialog'
+import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AssetPanel,
@@ -19,11 +19,13 @@ import {
   useAssets,
   useAssetsOverview,
   type AssetItem,
+  useExportAssets,
 } from '@/features/assets'
 import { useMe } from '@/features/account'
 import { FolderFormDialog, foldersQuery, FolderTabs, useFolderMutations, useFolders } from '@/features/folders'
 import { usePortfolio } from '@/features/portfolios'
 import { useAskSiloAi } from '@/features/silo-ai'
+import { getErrorMessage } from '@/lib/api-client'
 import { defaultFolderId, folderColor } from '@/lib/folders'
 import { AssetsSkeleton } from './-components/assets-skeleton'
 
@@ -80,6 +82,7 @@ function AssetsPage() {
   const counts = useAssetFolderCounts(portfolioId)
   const ask = useAskSiloAi()
   const [exporting, setExporting] = useState(false)
+  const exportFile = useExportAssets(portfolioId)
   // Kept while the dialogs close. `picked`: a folder made from the Move dialog's Add Folder, preselected there.
   const [deleting, setDeleting] = useState<{ asset: AssetItem; open: boolean } | null>(null)
   const [moving, setMoving] = useState<{ asset: AssetItem; open: boolean; picked?: string } | null>(null)
@@ -218,8 +221,18 @@ function AssetsPage() {
         onOpenChange={setCreating}
         onCreated={() => toast.success('Asset has been created successfully!')}
       />
-      {/* TODO: generate the file once there's an export endpoint; UI only for now. */}
-      <ExportDialog title="Export Asset" open={exporting} onOpenChange={setExporting} />
+      <ExportDialog
+        title="Export Asset"
+        formats={CSV_ONLY}
+        open={exporting}
+        onOpenChange={setExporting}
+        onExport={() =>
+          exportFile.mutate(undefined, {
+            onSuccess: () => toast.success('Your assets have been downloaded'),
+            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your assets. Try again.')),
+          })
+        }
+      />
     </AssetsShell>
   )
 }
