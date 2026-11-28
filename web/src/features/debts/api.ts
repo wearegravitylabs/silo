@@ -4,12 +4,12 @@ import { defaultFolderId, fromApiFolderId } from '@/lib/folders'
 import {
   createRule,
   deleteRule,
-  getRule,
   listRules,
   noteBody,
   noteTags,
   ruleDays,
   toggleRule,
+  updateRule,
   type ApiDocument,
   type ApiNote,
   type ApiRule,
@@ -386,9 +386,8 @@ export const listDebtRules = async (portfolioId: string, debtId: string): Promis
 /** Adds a repayment rule, or updates one (`ruleId`: remade with its action, since the API can't edit one). */
 export const saveDebtRule = async (portfolioId: string, debtId: string, { ruleId, ...input }: DebtRuleInput & { ruleId?: string }) => {
   if (isDemoPortfolio(portfolioId)) return mockSaveRule(debtId, { ruleId, ...input })
-  const action = ruleId ? (await getRule(portfolioId, ruleId)).action : 'remove'
-  await createRule(portfolioId, { target_id: debtId, target_type: 'debt', action, ...input })
-  if (ruleId) await deleteRule(portfolioId, ruleId)
+  if (ruleId) await updateRule(portfolioId, ruleId, input)
+  else await createRule(portfolioId, { target_id: debtId, target_type: 'debt', action: 'remove', ...input })
   return null
 }
 

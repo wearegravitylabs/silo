@@ -1,6 +1,5 @@
 // Shared by the assets and debts features (which can't import each other): Auto-Pilot rules, notes and documents
 // work the same way on an asset and on a debt.
-// TODO: rules are edited by remaking them (callers create the new one, then delete the old); the API can edit one now.
 import { api } from './api-client'
 import type { Frequency } from './schedule'
 
@@ -40,6 +39,17 @@ export const createRule = (
 ) =>
   api(rulesPath(portfolioId), {
     method: 'POST',
+    body: { ...rule, start_date: rfc3339(rule.start_date), end_date: rfc3339(rule.end_date) },
+  })
+
+/** Changes a rule's amount (or units), frequency and days (YYYY-MM-DD; a null end date removes it). Not its action. */
+export const updateRule = (
+  portfolioId: string,
+  ruleId: string,
+  rule: Pick<ApiRule, 'frequency'> & { amount?: number; units?: number; start_date: string; end_date: string | null },
+) =>
+  api(`${rulesPath(portfolioId)}/${ruleId}`, {
+    method: 'PATCH',
     body: { ...rule, start_date: rfc3339(rule.start_date), end_date: rfc3339(rule.end_date) },
   })
 

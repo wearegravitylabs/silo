@@ -7,6 +7,8 @@ import {
   noteTags,
   ruleDays,
   toggleRule,
+  updateRule,
+  getRule,
   type ApiDocument,
   type ApiNote,
   type ApiRule,
@@ -505,16 +507,19 @@ export const listAssetRules = async (portfolioId: string, assetId: string) => {
 export const saveAssetRule = async (portfolioId: string, assetId: string, { ruleId, ...input }: AssetRuleInput & { ruleId?: string }) => {
   if (isMockedAsset(portfolioId, assetId)) return mockSaveRule(assetId, { ruleId, ...input })
   const units = heldInUnits(await getDetail(portfolioId, assetId))
-  await createRule(portfolioId, {
-    target_id: assetId,
-    target_type: 'asset',
-    action: input.action,
+  const rule = {
     ...(units ? { units: input.amount } : { amount: input.amount }),
     frequency: input.frequency,
     start_date: input.start_date,
     end_date: input.end_date,
-  })
-  if (ruleId) await deleteRule(portfolioId, ruleId)
+  }
+  // The API edits everything but a rule's action; a rule switched between adding and removing is remade.
+  const before = ruleId ? await getRule(portfolioId, ruleId) : null
+  if (ruleId && before?.action === input.action) await updateRule(portfolioId, ruleId, rule)
+  else {
+    await createRule(portfolioId, { target_id: assetId, target_type: 'asset', action: input.action, ...rule })
+    if (ruleId) await deleteRule(portfolioId, ruleId)
+  }
   return null
 }
 
