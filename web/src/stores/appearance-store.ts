@@ -24,8 +24,8 @@ interface AppearanceState {
 export const APPEARANCE_STORAGE_KEY = 'silo-appearance'
 
 /**
- * Look and feel from Settings → Preferences, remembered on this device. <AppearanceSync> applies it to <html>.
- * TODO: also save to the user's profile once the API has preferences.
+ * Look and feel from Settings → Preferences, remembered on this device (and in the signed-in user's settings, see
+ * <AppearanceSync>, which also applies it to <html>).
  */
 export const useAppearanceStore = create<AppearanceState>()(
   persist(

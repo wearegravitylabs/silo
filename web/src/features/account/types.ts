@@ -11,8 +11,18 @@ export interface User {
   portfolio_count: number
   /** Days left on the free trial; null/absent when not on a trial (paid, or trial not started). Not sent by the API yet. */
   trial_days_left?: number | null
+  /** The look the user picked on any device (see AppearanceSync); a key never saved is absent */
+  settings?: AppearanceSettings | null
   created_at: string
   updated_at: string
+}
+
+/** Settings → Preferences as the API keeps them. `accent_color` is a preset accent's name or a custom "#RRGGBB". */
+export interface AppearanceSettings {
+  theme?: 'system' | 'light' | 'dark'
+  accent_color?: string
+  /** BCP 47 tag, e.g. "en-US" */
+  language?: string
 }
 
 export interface OnboardInput {

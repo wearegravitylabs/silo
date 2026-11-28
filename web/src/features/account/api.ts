@@ -1,5 +1,5 @@
 import { api } from '@/lib/api-client'
-import type { NotificationChannels, OnboardInput, UpdateProfileInput, User, ViewerInviteAccess } from './types'
+import type { AppearanceSettings, NotificationChannels, OnboardInput, UpdateProfileInput, User, ViewerInviteAccess } from './types'
 
 // Photos removed before the API took null were saved as "": read back here as none.
 const toUser = (u: User): User => ({ ...u, avatar_url: u.avatar_url || null })
@@ -53,26 +53,35 @@ export const requestDeletionCode = () => api('/users/me/confirmation-code', { me
 /** Deletes the account; `code` is the one emailed by requestDeletionCode. */
 export const deleteAccount = (code: string) => api('/users/me', { method: 'DELETE', body: { code } })
 
-const MOCK_CHANNELS: NotificationChannels = { email: true, in_app: true }
-
-// TODO: mocked. Real call: api<NotificationChannels>('/users/me/notification-settings')
-export const getNotificationChannels = () => Promise.resolve({ ...MOCK_CHANNELS })
-
-// TODO: mocked. Real call: api<NotificationChannels>('/users/me/notification-settings', { method: 'PATCH', body: patch })
-export const updateNotificationChannels = async (patch: Partial<NotificationChannels>): Promise<NotificationChannels> => {
-  await delay(400)
-  Object.assign(MOCK_CHANNELS, patch)
-  return { ...MOCK_CHANNELS }
+/** The user's settings as the API keeps them; a key never saved takes the app's default. */
+interface ApiSettings extends AppearanceSettings {
+  notifications?: Partial<NotificationChannels>
+  security?: { viewers_must_sign_up?: boolean }
 }
 
-let MOCK_INVITE_ACCESS: ViewerInviteAccess = 'sign_up'
+const getSettings = async () => (await api<{ settings?: ApiSettings | null }>('/users/me')).settings ?? {}
 
-// TODO: mocked. Real call: api<{ viewer_invite_access: ViewerInviteAccess }>('/users/me/security-settings')
-export const getViewerInviteAccess = () => Promise.resolve(MOCK_INVITE_ACCESS)
+/** Saves the keys given (the API merges them into the rest) and answers all the settings. */
+const saveSettings = async (patch: ApiSettings) =>
+  (await api<{ settings?: ApiSettings | null }>('/users/me', { method: 'PATCH', body: { settings: patch } })).settings ?? {}
 
-// TODO: mocked. Real call: api('/users/me/security-settings', { method: 'PATCH', body: { viewer_invite_access } })
-export const updateViewerInviteAccess = async (access: ViewerInviteAccess): Promise<ViewerInviteAccess> => {
-  await delay(400)
-  MOCK_INVITE_ACCESS = access
-  return access
+const channelsOf = (s: ApiSettings): NotificationChannels => ({
+  email: s.notifications?.email ?? true,
+  in_app: s.notifications?.in_app ?? true,
+})
+const inviteAccessOf = (s: ApiSettings): ViewerInviteAccess => (s.security?.viewers_must_sign_up === false ? 'no_sign_up' : 'sign_up')
+
+/** Saves Settings → Preferences to the user's settings, so their other devices pick them up. */
+export const saveAppearanceSettings = async (settings: AppearanceSettings) => {
+  await saveSettings(settings)
 }
+
+export const getNotificationChannels = async () => channelsOf(await getSettings())
+
+export const updateNotificationChannels = async (patch: Partial<NotificationChannels>) =>
+  channelsOf(await saveSettings({ notifications: patch }))
+
+export const getViewerInviteAccess = async () => inviteAccessOf(await getSettings())
+
+export const updateViewerInviteAccess = async (access: ViewerInviteAccess) =>
+  inviteAccessOf(await saveSettings({ security: { viewers_must_sign_up: access === 'sign_up' } }))
