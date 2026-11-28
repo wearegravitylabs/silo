@@ -1,12 +1,14 @@
 import { useId, useState } from 'react'
 import { CountryPhoneInput } from '@/components/country-phone-input'
+import { DateField } from '@/components/date-field'
 import { FormField } from '@/components/form-field'
 import { ReadOnlyField } from '@/components/read-only-field'
 import { Input } from '@/components/ui/input'
+import { today } from '@/lib/dates'
 import { ChangeEmailDialog } from './change-email-dialog'
 import type { ProfileDraft, ProfileErrors } from './use-profile-draft'
 
-/** Names, email (read-only; the pencil opens Change Email) and phone. Enter submits via `onSubmit`. */
+/** Names, email (read-only; the pencil opens Change Email), phone and date of birth. Enter submits via `onSubmit`. */
 export function ProfileFields({
   email,
   draft,
@@ -73,6 +75,21 @@ export function ProfileFields({
             country={draft.country}
             onCountryChange={(c) => onChange('country', c)}
             invalid={!!errors.phoneNumber}
+          />
+        </FormField>
+
+        <FormField
+          label="Date of Birth"
+          htmlFor={`${id}-dob`}
+          hint="Optional. Projections use it for income that runs until an age."
+          error={errors.dateOfBirth}
+        >
+          <DateField
+            id={`${id}-dob`}
+            value={draft.dateOfBirth}
+            onChange={(v) => onChange('dateOfBirth', v)}
+            max={today()}
+            invalid={!!errors.dateOfBirth}
           />
         </FormField>
 

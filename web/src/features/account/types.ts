@@ -9,6 +9,8 @@ export interface User {
   is_email_verified: boolean
   is_onboarded: boolean
   portfolio_count: number
+  /** YYYY-MM-DD; projections use it for income that runs "until age N" */
+  date_of_birth?: string | null
   /** Days left on the free trial; null/absent when not on a trial (paid, or trial not started). Not sent by the API yet. */
   trial_days_left?: number | null
   /** The look the user picked on any device (see AppearanceSync); a key never saved is absent */
@@ -33,7 +35,7 @@ export interface OnboardInput {
 }
 
 /** Only the fields given are changed. */
-export type UpdateProfileInput = Partial<OnboardInput> & { avatar_url?: string | null }
+export type UpdateProfileInput = Partial<OnboardInput> & { avatar_url?: string | null; date_of_birth?: string | null }
 
 export function getUserInitials(user: Pick<User, 'first_name' | 'last_name'> | null | undefined) {
   if (!user) return '?'
