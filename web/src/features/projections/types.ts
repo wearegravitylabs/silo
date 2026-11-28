@@ -53,4 +53,6 @@ export interface ProjectionChange {
 export interface ProjectionChart {
   points: ProjectionPoint[]
   change: ProjectionChange | null
+  /** What the API had to skip, e.g. "date_of_birth_missing" for an "until age" rule with no date of birth */
+  warnings: string[]
 }

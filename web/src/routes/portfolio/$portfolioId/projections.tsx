@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { Callout } from '@/components/callout'
 import { ExportDialog } from '@/components/export-dialog'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ASSET_TYPE_LABELS, ASSET_TYPES, AssetIconDisc, useAssets } from '@/features/assets'
 import { DEBT_TYPE_LABELS, DebtIconDisc, useDebts } from '@/features/debts'
@@ -125,6 +127,22 @@ function ProjectionsPage() {
           view={search.view ?? 'chart'}
           onViewChange={(view) => setSearch({ view: view === 'timestamp' ? 'timestamp' : undefined })}
         />
+
+        {chartOf[active.id]?.warnings.includes('date_of_birth_missing') && (
+          <div className="px-4 pt-4 md:px-10">
+            <Callout
+              variant="notice"
+              title="Add your date of birth"
+              action={
+                <Button size="xs" variant="secondary" asChild>
+                  <Link to="/settings/profile">Add it</Link>
+                </Button>
+              }
+            >
+              A rule here stops at an age, but without your date of birth it runs to the end of the projection.
+            </Callout>
+          </div>
+        )}
 
         <div className="px-4 pt-4.5 md:px-10">
           {search.view === 'timestamp' ? (

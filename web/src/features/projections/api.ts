@@ -250,7 +250,7 @@ export async function getProjectionChart(
 ): Promise<ProjectionChart> {
   if (isDemoPortfolio(portfolioId)) {
     const points = mockProjection(portfolioId, scenarioId, years * 12)
-    return later({ points, change: mockChange(points, years * 12) })
+    return later({ points, change: mockChange(points, years * 12), warnings: [] })
   }
   const chart = await api<{
     points: ApiPoint[] | null
@@ -258,6 +258,7 @@ export async function getProjectionChart(
     change_pct: number | null
     change_amount_with_cash: number
     change_pct_with_cash: number | null
+    warnings: string[] | null
   }>(`${scenariosPath(portfolioId)}/${scenarioId}/chart`, { method: 'POST', body: { years_ahead: years } })
   const cash = metric === 'net_worth_cash'
   return {
@@ -265,6 +266,7 @@ export async function getProjectionChart(
     change: cash
       ? { amount: chart.change_amount_with_cash, pct: chart.change_pct_with_cash }
       : { amount: chart.change_amount, pct: chart.change_pct },
+    warnings: chart.warnings ?? [],
   }
 }
 
