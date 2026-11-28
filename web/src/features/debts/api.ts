@@ -31,7 +31,7 @@ import type {
 } from './types'
 
 // Real portfolios use the API; the demo portfolios (see lib/demo) stay in memory, starting with the design's debts.
-// TODO: the API's debts lack needs_attention (false here), and their icon isn't used yet (the type's icon shows).
+// TODO: the API's debts lack needs_attention (false here).
 const later = mockDelay(600)
 
 const store = new Map<string, Debt[]>()
@@ -45,6 +45,7 @@ const added = new Map<string, number>()
 // ─── API shapes ───────────────────────────────────────────────────────────────
 
 type ApiDebt = Omit<Debt, 'folder_id' | 'change_pct_1m' | 'needs_attention' | 'icon' | 'start_date' | 'payoff_date'> & {
+  icon?: string | null
   folder_id?: string | null
   change_pct_1m?: number | null
   start_date?: string | null
@@ -59,7 +60,7 @@ const toDebt = (d: ApiDebt): Debt => ({
   payoff_date: d.payoff_date ?? null,
   change_pct_1m: d.change_pct_1m ?? null,
   needs_attention: false,
-  icon: null,
+  icon: d.icon || null,
 })
 
 const debtsPath = (portfolioId: string) => `/portfolios/${portfolioId}/debts`
@@ -113,8 +114,8 @@ export const refileDebtFolder = (portfolioId: string, from: string, to: string) 
 export const createDebt = async (portfolioId: string, input: CreateDebtInput): Promise<Debt> => {
   if (!isDemoPortfolio(portfolioId)) {
     if (!input.folder_id) throw new Error('Create a folder for this debt first')
-    const { icon: _icon, frequency, ...rest } = input
-    const body = { ...rest, principal: input.balance, frequency: frequency || undefined }
+    const { icon, frequency, ...rest } = input
+    const body = { ...rest, principal: input.balance, frequency: frequency || undefined, icon: icon ?? undefined }
     return toDebt(await api<ApiDebt>(debtsPath(portfolioId), { method: 'POST', body }))
   }
   const now = new Date().toISOString()

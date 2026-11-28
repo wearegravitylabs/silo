@@ -32,7 +32,7 @@ export interface Debt {
   change_pct_1m: number | null
   /** Flagged for the user's attention (e.g. overdue, high interest). Not in the API yet. */
   needs_attention: boolean
-  /** Icon id chosen when adding (see DEBT_ICON_OPTIONS); null = the type's icon. Not in the API yet (could live in metadata). */
+  /** Icon id chosen when adding (see DEBT_ICON_OPTIONS); null, or one the app doesn't know, shows the type's icon */
   icon?: string | null
 }
 
