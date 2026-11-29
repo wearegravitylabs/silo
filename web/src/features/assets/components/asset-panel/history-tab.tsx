@@ -123,7 +123,10 @@ function HistoryCard({ entry, currency, ticker }: { entry: AssetHistoryEntry; cu
       </div>
       <div className="flex items-center justify-between gap-4 text-xs leading-5">
         <span className={add ? 'text-success' : 'text-destructive'}>
-          {entry.quantity != null ? `${sign}${Number(entry.quantity.toFixed(8))} $${ticker}` : `${sign}${money(entry.amount, currency)}`}
+          {/* Units only for a ticker; other assets come back with a quantity too (1), but move by money. */}
+          {entry.quantity != null && ticker
+            ? `${sign}${Number(entry.quantity.toFixed(8))} $${ticker}`
+            : `${sign}${money(entry.amount, currency)}`}
         </span>
         {entry.price != null && ticker && (
           <span className="text-muted-foreground">
