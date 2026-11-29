@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/api-client'
 import { DangerZone, DangerZoneItem } from '@/components/danger-zone'
 import { FormField } from '@/components/form-field'
 import { InfoDotIcon } from '@/components/icons'
@@ -63,7 +64,7 @@ export function PortfolioSettings({
         toastDone('You have left the portfolio successfully!')
         goOn()
       },
-      onError: () => toast.error('Couldn’t leave this portfolio. Try again.'),
+      onError: (err) => toast.error(getErrorMessage(err, 'Couldn’t leave this portfolio. Try again.')),
     })
 
   const startDeletion = () => {

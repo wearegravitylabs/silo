@@ -23,12 +23,9 @@ export const deletePortfolio = async ({ id, code }: { id: string; code: string }
   await api(`/portfolios/${id}`, { method: 'DELETE', body: { code } })
 }
 
-/** Stop being a partner of a portfolio; it stays for everyone else. */
-// TODO: no endpoint yet (removing a member is owner-only), so leaving always fails with the usual error toast.
-// Real call: api(`/portfolios/${id}/members/${me.id}`, { method: 'DELETE' })
-export const leavePortfolio = async (_id: string) => {
-  await delay(600)
-  throw new Error('Leaving a portfolio isn’t available yet')
+/** Stop being a partner of a portfolio; it stays for everyone else. The API refuses its last owner (LAST_OWNER). */
+export const leavePortfolio = async (id: string) => {
+  await api(`/portfolios/${id}/leave`, { method: 'POST' })
 }
 
 export const listCurrencies = () => api<Currency[] | null>('/currencies').then((d) => d ?? [])
