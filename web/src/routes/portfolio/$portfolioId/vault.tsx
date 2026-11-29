@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { toast } from 'sonner'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   useVaultDocumentMutations,
@@ -13,8 +12,6 @@ import {
   vaultDocumentsQuery,
   vaultStatusQuery,
 } from '@/features/vault'
-import { getErrorMessage } from '@/lib/api-client'
-import { checkDocumentSizes, DOCUMENT_MAX_LABEL } from '@/lib/uploads'
 
 export const Route = createFileRoute('/portfolio/$portfolioId/vault')({
   loader: ({ context: { queryClient }, params: { portfolioId } }) =>
@@ -32,9 +29,10 @@ export const Route = createFileRoute('/portfolio/$portfolioId/vault')({
  */
 function VaultPage() {
   const { portfolioId } = Route.useParams()
+  const navigate = Route.useNavigate()
   const status = useVaultStatus(portfolioId)
   const { data: documents = [], isPending } = useVaultDocuments(portfolioId)
-  const { upload } = useVaultDocumentMutations(portfolioId)
+  const { uploads, upload, cancel } = useVaultDocumentMutations(portfolioId)
   const [setupOpen, setSetupOpen] = useState(!status.has_password)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -44,7 +42,9 @@ function VaultPage() {
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       <VaultHeader
         count={documents.length}
-        // TODO: Settings (change password, auto-lock) isn't designed yet.
+        // The vault password lives in Settings → Security. TODO: a vault settings dialog (password, auto-lock) isn't
+        // designed yet; Security manages only the first portfolio's vault.
+        onSettings={() => void navigate({ to: '/settings/security' })}
         onUpload={() => (status.has_password ? fileInput.current?.click() : setSetupOpen(true))}
       />
       <input
@@ -53,15 +53,11 @@ function VaultPage() {
         multiple
         hidden
         onChange={(e) => {
-          const { accepted, tooLarge } = checkDocumentSizes(e.target.files ?? [])
-          tooLarge.forEach((file) => toast.error(`${file.name} is over ${DOCUMENT_MAX_LABEL}`))
-          accepted.forEach((file) =>
-            upload.mutate(file, { onError: (err) => toast.error(getErrorMessage(err, `Couldn’t upload ${file.name}. Try again.`)) }),
-          )
+          Array.from(e.target.files ?? []).forEach(upload)
           e.target.value = ''
         }}
       />
-      <VaultTable portfolioId={portfolioId} documents={documents} loading={isPending} />
+      <VaultTable portfolioId={portfolioId} documents={documents} loading={isPending} uploads={uploads} onCancelUpload={cancel} />
       <VaultSetupDialog portfolioId={portfolioId} open={setupOpen} onOpenChange={setSetupOpen} />
     </div>
   )

@@ -1,7 +1,5 @@
-import { useRef, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
-import type { PendingUpload } from '@/components/documents-tab-view'
+import { useDocumentUploads } from '@/hooks/use-document-uploads'
 import type { ChartPeriod } from '@/lib/periods'
 import {
   addAssetHistory,
@@ -105,34 +103,8 @@ export const useAssetDocuments = (portfolioId: string, assetId: string) =>
 /** Uploads with progress (listed until done; cancel aborts one), and delete. */
 export const useAssetDocumentMutations = (portfolioId: string, assetId: string) => {
   const refetch = useRefetchAssets(portfolioId)
-  const [uploads, setUploads] = useState<PendingUpload[]>([])
-  const controllers = useRef(new Map<string, AbortController>())
-  const drop = (id: string) => {
-    controllers.current.delete(id)
-    setUploads((list) => list.filter((u) => u.id !== id))
-  }
-
-  const upload = (file: File) => {
-    const id = crypto.randomUUID()
-    const controller = new AbortController()
-    controllers.current.set(id, controller)
-    setUploads((list) => [{ id, file_name: file.name, file_size: file.size, progress: 0 }, ...list])
-    uploadAssetDocument(
-      portfolioId,
-      assetId,
-      file,
-      (progress) => setUploads((list) => list.map((u) => (u.id === id ? { ...u, progress } : u))),
-      controller.signal,
-    )
-      .then(() => refetch())
-      .catch((e) => e?.name !== 'AbortError' && toast.error(`Couldn’t upload ${file.name}. Try again.`))
-      .finally(() => drop(id))
-  }
-
   return {
-    uploads,
-    upload,
-    cancel: (id: string) => controllers.current.get(id)?.abort(),
+    ...useDocumentUploads((file, onProgress, signal) => uploadAssetDocument(portfolioId, assetId, file, onProgress, signal), refetch),
     remove: useMutation({ mutationFn: (docId: string) => deleteAssetDocument(portfolioId, assetId, docId), onSuccess: refetch }),
   }
 }

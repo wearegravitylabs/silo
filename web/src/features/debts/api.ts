@@ -1,4 +1,4 @@
-import { api, ApiError } from '@/lib/api-client'
+import { api, ApiError, uploadWithProgress } from '@/lib/api-client'
 import { isDemoPortfolio } from '@/lib/demo'
 import { downloadApiFile } from '@/lib/download'
 import { defaultFolderId, fromApiFolderId } from '@/lib/folders'
@@ -15,7 +15,7 @@ import {
   type ApiNote,
   type ApiRule,
 } from '@/lib/item-api'
-import { mockDelay } from '@/lib/mock'
+import { mockDelay, mockUploadProgress } from '@/lib/mock'
 import { periodDays, type ChartPeriod } from '@/lib/periods'
 import { emptyOverview, MOCK_DEBTS, MOCK_DOCUMENTS, MOCK_HISTORY, MOCK_NOTES, MOCK_OVERVIEW, MOCK_RULES } from './mock-data'
 import type {
@@ -254,11 +254,12 @@ const mockDeleteNote = (noteId: string) => {
   return later(null)
 }
 
-const mockUpload = (debtId: string, file: File) => {
+const mockUpload = async (debtId: string, file: File, onProgress: (progress: number) => void, signal?: AbortSignal) => {
+  await mockUploadProgress(onProgress, signal)
   const doc: DebtDocument = { id: crypto.randomUUID(), debt_id: debtId, file_name: file.name, file_size: file.size, uploaded_at: now() }
   documents.push(doc)
   files.set(doc.id, file)
-  return later(doc)
+  return doc
 }
 
 const mockDeleteDocument = (docId: string) => {
@@ -440,13 +441,17 @@ export const listDebtDocuments = async (portfolioId: string, debtId: string): Pr
   return later(newest(documents.filter((d) => d.debt_id === debtId).map((d) => ({ ...d, created_at: d.uploaded_at }))))
 }
 
-export const uploadDebtDocument = async (portfolioId: string, debtId: string, file: File) => {
-  if (isDemoPortfolio(portfolioId)) return mockUpload(debtId, file)
-  const form = new FormData()
-  form.append('file', file)
-  return toDocument(
-    await api<ApiDocument & { debt_id: string }>(`${debtPath(portfolioId, debtId)}/documents`, { method: 'POST', body: form }),
-  )
+/** Uploads with progress 0–1; abort with `signal`. */
+export const uploadDebtDocument = async (
+  portfolioId: string,
+  debtId: string,
+  file: File,
+  onProgress: (progress: number) => void,
+  signal?: AbortSignal,
+) => {
+  if (isDemoPortfolio(portfolioId)) return mockUpload(debtId, file, onProgress, signal)
+  const path = `${debtPath(portfolioId, debtId)}/documents`
+  return toDocument(await uploadWithProgress<ApiDocument & { debt_id: string }>(path, file, onProgress, signal))
 }
 
 /** A link to open the file: a short-lived signed URL from the API, or the mock's local copy (a placeholder for seeded ones). */

@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useDocumentUploads } from '@/hooks/use-document-uploads'
 import { defaultFolderId } from '@/lib/folders'
 import type { ChartPeriod } from '@/lib/periods'
 import {
@@ -156,7 +157,7 @@ export const useDebtNoteMutations = (portfolioId: string, debtId: string) => {
 export const useDebtDocumentMutations = (portfolioId: string, debtId: string) => {
   const onSuccess = useInvalidateDebts(portfolioId)
   return {
-    upload: useMutation({ mutationFn: (file: File) => uploadDebtDocument(portfolioId, debtId, file), onSuccess }),
+    ...useDocumentUploads((file, onProgress, signal) => uploadDebtDocument(portfolioId, debtId, file, onProgress, signal), onSuccess),
     remove: useMutation({ mutationFn: (docId: string) => deleteDebtDocument(portfolioId, debtId, docId), onSuccess }),
   }
 }

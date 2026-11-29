@@ -1,6 +1,6 @@
-import { api } from '@/lib/api-client'
+import { api, uploadWithProgress } from '@/lib/api-client'
 import { isDemoPortfolio } from '@/lib/demo'
-import { mockDelay } from '@/lib/mock'
+import { mockDelay, mockUploadProgress } from '@/lib/mock'
 import { queryClient } from '@/lib/query-client'
 import { createVault, unwrapKey, verifierFor, type Kdf } from './crypto'
 import { MOCK_VAULT_DOCUMENTS } from './mock-data'
@@ -137,12 +137,16 @@ export const listVaultDocuments = async (portfolioId: string): Promise<VaultDocu
   return later([...docsOf(portfolioId)])
 }
 
-export const uploadVaultDocument = async (portfolioId: string, file: File): Promise<VaultDocument> => {
-  if (!isDemoPortfolio(portfolioId)) {
-    const form = new FormData()
-    form.append('file', file)
-    return toDocument(await api<VaultDocument>(documentsPath(portfolioId), { method: 'POST', body: form }))
-  }
+/** Uploads with progress 0–1; abort with `signal`. */
+export const uploadVaultDocument = async (
+  portfolioId: string,
+  file: File,
+  onProgress: (progress: number) => void,
+  signal?: AbortSignal,
+): Promise<VaultDocument> => {
+  if (!isDemoPortfolio(portfolioId))
+    return toDocument(await uploadWithProgress<VaultDocument>(documentsPath(portfolioId), file, onProgress, signal))
+  await mockUploadProgress(onProgress, signal)
   const doc: VaultDocument = {
     id: crypto.randomUUID(),
     portfolio_id: portfolioId,
@@ -152,7 +156,7 @@ export const uploadVaultDocument = async (portfolioId: string, file: File): Prom
   }
   docsOf(portfolioId).push(doc)
   files.set(doc.id, file)
-  return later(doc)
+  return doc
 }
 
 /** A short-lived URL for the file: a signed link from the API, or a blob URL in the mock (revoke it after use). */
