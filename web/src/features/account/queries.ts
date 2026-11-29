@@ -5,6 +5,7 @@ import {
   deleteAccount,
   getMe,
   getNotificationChannels,
+  getVaultAutoLock,
   getViewerInviteAccess,
   onboard,
   removeAvatar,
@@ -12,6 +13,7 @@ import {
   requestEmailChange,
   updateNotificationChannels,
   updateProfile,
+  updateVaultAutoLock,
   updateViewerInviteAccess,
   upgradePlan,
   uploadAvatar,
@@ -86,3 +88,11 @@ export const useViewerInviteAccess = () => useQuery(viewerInviteAccessQuery)
 
 export const useUpdateViewerInviteAccess = () =>
   useOptimisticSetting(viewerInviteAccessQuery.queryKey, updateViewerInviteAccess, (_old: ViewerInviteAccess, next) => next)
+
+export const vaultAutoLockQuery = queryOptions({ queryKey: ['me', 'vault-auto-lock'], queryFn: getVaultAutoLock })
+
+/** Minutes before an unlocked vault locks again (0 = never). */
+export const useVaultAutoLock = () => useQuery(vaultAutoLockQuery)
+
+export const useUpdateVaultAutoLock = () =>
+  useOptimisticSetting(vaultAutoLockQuery.queryKey, updateVaultAutoLock, (_old: number, next: number) => next)

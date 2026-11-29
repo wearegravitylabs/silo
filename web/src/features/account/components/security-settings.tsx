@@ -2,8 +2,9 @@ import { toast } from 'sonner'
 import { SettingHeading } from '@/components/setting-row'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useUpdateViewerInviteAccess, useViewerInviteAccess } from '../queries'
+import { useUpdateVaultAutoLock, useUpdateViewerInviteAccess, useVaultAutoLock, useViewerInviteAccess } from '../queries'
 import type { ViewerInviteAccess } from '../types'
 
 const INVITE_ACCESS: { value: ViewerInviteAccess; label: string }[] = [
@@ -53,6 +54,58 @@ export function ViewerInviteAccessSetting() {
         </RadioGroup>
       ) : (
         <Skeleton className="h-14 w-72 rounded-lg" />
+      )}
+    </section>
+  )
+}
+
+const AUTO_LOCK: { minutes: number; label: string }[] = [
+  { minutes: 0, label: 'Never' },
+  { minutes: 5, label: 'After 5 minutes' },
+  { minutes: 15, label: 'After 15 minutes' },
+  { minutes: 30, label: 'After 30 minutes' },
+  { minutes: 60, label: 'After 1 hour' },
+]
+
+/** Settings → Security: how long an unlocked vault stays open. Saved as it's picked; applies from the next unlock. */
+export function VaultAutoLockSetting() {
+  const { data: minutes } = useVaultAutoLock()
+  const update = useUpdateVaultAutoLock()
+  // A time saved elsewhere that isn't offered here still shows.
+  const options =
+    minutes == null || AUTO_LOCK.some((o) => o.minutes === minutes)
+      ? AUTO_LOCK
+      : [...AUTO_LOCK, { minutes, label: `After ${minutes} minutes` }]
+
+  return (
+    <section className="flex flex-col gap-3">
+      <SettingHeading
+        title="Vault Auto-Lock"
+        description="Lock the vault again after this long. You’ll need the vault password to open it."
+      />
+      {minutes != null ? (
+        <Select
+          value={String(minutes)}
+          onValueChange={(next) =>
+            update.mutate(Number(next), {
+              onSuccess: () => toast.success('Vault auto-lock updated'),
+              onError: () => toast.error('Couldn’t update the vault auto-lock. Try again.'),
+            })
+          }
+        >
+          <SelectTrigger aria-label="Vault auto-lock" className="max-w-72">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((o) => (
+              <SelectItem key={o.minutes} value={String(o.minutes)}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ) : (
+        <Skeleton className="h-10 w-72 rounded-xl" />
       )}
     </section>
   )

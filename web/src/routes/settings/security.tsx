@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { TwoFactorSetting, useMe, ViewerInviteAccessSetting } from '@/features/account'
+import { TwoFactorSetting, useMe, VaultAutoLockSetting, ViewerInviteAccessSetting } from '@/features/account'
 import { portfoliosQuery, usePortfolios } from '@/features/portfolios'
 import { VaultPasswordSetting, vaultStatusQuery } from '@/features/vault'
 import { SettingsPage } from '@/components/settings-page'
@@ -22,6 +22,7 @@ function SecurityPage() {
     <SettingsPage title="Security & Access" description="Manage your security settings and access permissions">
       <div className="flex flex-col gap-6">
         {portfolio && me && <VaultPasswordSetting portfolioId={portfolio.id} email={me.email} />}
+        <VaultAutoLockSetting />
         <TwoFactorSetting />
         <ViewerInviteAccessSetting />
       </div>

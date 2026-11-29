@@ -57,6 +57,8 @@ export const deleteAccount = (code: string) => api('/users/me', { method: 'DELET
 interface ApiSettings extends AppearanceSettings {
   notifications?: Partial<NotificationChannels>
   security?: { viewers_must_sign_up?: boolean }
+  /** Minutes before an unlocked vault locks again; 0 = never */
+  vault?: { auto_lock_minutes?: number }
 }
 
 const getSettings = async () => (await api<{ settings?: ApiSettings | null }>('/users/me')).settings ?? {}
@@ -85,3 +87,9 @@ export const getViewerInviteAccess = async () => inviteAccessOf(await getSetting
 
 export const updateViewerInviteAccess = async (access: ViewerInviteAccess) =>
   inviteAccessOf(await saveSettings({ security: { viewers_must_sign_up: access === 'sign_up' } }))
+
+export const getVaultAutoLock = async () => (await getSettings()).vault?.auto_lock_minutes ?? 0
+
+/** The vault applies it from its next unlock (it reads the setting from the vault's status then). */
+export const updateVaultAutoLock = async (minutes: number) =>
+  (await saveSettings({ vault: { auto_lock_minutes: minutes } })).vault?.auto_lock_minutes ?? minutes
