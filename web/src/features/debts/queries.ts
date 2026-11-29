@@ -1,6 +1,5 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useDocumentUploads } from '@/hooks/use-document-uploads'
-import { defaultFolderId } from '@/lib/folders'
 import type { ChartPeriod } from '@/lib/periods'
 import {
   addDebtRepayment,
@@ -19,7 +18,6 @@ import {
   listDebtRules,
   listDebts,
   moveDebt,
-  refileDebtFolder,
   saveDebtNote,
   saveDebtRule,
   toggleDebtRule,
@@ -88,21 +86,12 @@ export const useMoveDebt = (portfolioId: string) => {
   })
 }
 
-/** How many debts each folder holds (by folder id); the demo's default folder lists them all. */
+/** How many debts each folder holds (by folder id). */
 export const useDebtFolderCounts = (portfolioId: string) => {
   const { data: debts = [] } = useQuery(debtsQuery(portfolioId, null))
-  const counts: Record<string, number> = { [defaultFolderId('debt')]: debts.length }
+  const counts: Record<string, number> = {}
   for (const d of debts) if (d.folder_id) counts[d.folder_id] = (counts[d.folder_id] ?? 0) + 1
   return counts
-}
-
-/** A deleted folder's debts go to another folder (demo only; see refileDebtFolder). */
-export const useRefileDebtFolder = (portfolioId: string) => {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ from, to }: { from: string; to: string }) => refileDebtFolder(portfolioId, from, to),
-    onSuccess: () => qc.invalidateQueries({ queryKey: debtKeys.all(portfolioId) }),
-  })
 }
 
 // ─── Detail panel ─────────────────────────────────────────────────────────────

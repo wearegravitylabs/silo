@@ -17,12 +17,11 @@ import {
   useDebts,
   useDeleteDebt,
   useMoveDebt,
-  useRefileDebtFolder,
   type Debt,
   useExportDebts,
 } from '@/features/debts'
 import { FolderFormDialog, foldersQuery, FolderTabs, useFolderMutations, useFolders } from '@/features/folders'
-import { defaultFolderId, folderColor } from '@/lib/folders'
+import { folderColor } from '@/lib/folders'
 import { useAskSiloAi } from '@/features/silo-ai'
 import { portfoliosQuery, usePortfolio } from '@/features/portfolios'
 import { DebtsSkeleton } from './-components/debts-skeleton'
@@ -78,7 +77,6 @@ function DebtsPage() {
   const portfolio = usePortfolio(portfolioId)
   const folders = useFolders(portfolioId, 'debt')
   const counts = useDebtFolderCounts(portfolioId)
-  const refile = useRefileDebtFolder(portfolioId)
   const remove = useDeleteDebt(portfolioId)
   const move = useMoveDebt(portfolioId)
   const { create: createFolder } = useFolderMutations(portfolioId, 'debt')
@@ -163,7 +161,6 @@ function DebtsPage() {
         folderType="debt"
         onOrganize={() => ask('Organize my debts into folders')}
         counts={counts}
-        onDeleted={(from, to) => to && refile.mutate({ from, to })}
       />
       {/* Keyed by folder so filters, search and selection start fresh in each folder. */}
       <DebtTable
@@ -200,7 +197,7 @@ function DebtsPage() {
       <MoveFolderDialog
         itemId={moving?.debt.id ?? null}
         noun="Debt"
-        currentId={moving?.debt.folder_id ?? folderId ?? defaultFolderId('debt')}
+        currentId={moving?.debt.folder_id ?? null}
         selectedId={moving?.picked}
         folders={coloredFolders}
         counts={counts}

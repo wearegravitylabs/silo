@@ -1,8 +1,4 @@
 import { api } from '@/lib/api-client'
-import { isDemoPortfolio } from '@/lib/demo'
-import { mockDelay } from '@/lib/mock'
-import { project } from './engine'
-import { defaultScenario, demoScenarioB, MOCK_BASELINE } from './mock-data'
 import { slotsOf, type RuleTemplateId, type SlotEditor } from './templates'
 import type {
   ProjectionChange,
@@ -14,25 +10,9 @@ import type {
   Scenario,
 } from './types'
 
-// A real portfolio's scenarios, rules and projections are the API's: it does the maths, and the page shows its answer
-// as it is. The demo portfolios stay in memory, projected by the mock engine (engine.ts).
-const later = mockDelay(400)
+// Scenarios, rules and projections are the API's: it does the maths, and the page shows its answer as it is.
 
-const store = new Map<string, ProjectionState>()
-const stateOf = (portfolioId: string, currency: string) => {
-  if (!store.has(portfolioId)) {
-    const seeds = portfolioId === 'demo' ? [defaultScenario(portfolioId), demoScenarioB(portfolioId)] : [defaultScenario(portfolioId)]
-    store.set(portfolioId, {
-      currency,
-      scenarios: seeds.map((s) => s.scenario),
-      rules: seeds.flatMap((s) => s.rules),
-      intro_seen: false,
-    })
-  }
-  return store.get(portfolioId)!
-}
-
-/** Every change: the same pure edit the cache applies optimistically (see queries.ts), then the new state. */
+/** Every change as a pure edit, which the cache applies at once (see queries.ts) while the API saves it. */
 export const edits = {
   toggle: (s: ProjectionState, { ids, enabled }: { ids: string[]; enabled: boolean }): ProjectionState => ({
     ...s,
@@ -59,13 +39,6 @@ export const edits = {
 
 type Edits = typeof edits
 type EditVars<K extends keyof Edits> = Parameters<Edits[K]>[1]
-
-/** Applies one edit to the stored state. */
-function applyEdit<V>(portfolioId: string, edit: (s: ProjectionState, vars: V) => ProjectionState, vars: V) {
-  const next = edit(store.get(portfolioId)!, vars)
-  store.set(portfolioId, next)
-  return later(next)
-}
 
 /** A new enabled rule for the scenario. */
 export const newRule = (scenarioId: string, template: RuleTemplateId, values: Record<string, string>): ProjectionRule => ({
@@ -197,7 +170,6 @@ const INTRO_SEEN = 'projections_intro_seen'
 const introSeen = async () => (await api<{ settings?: Record<string, unknown> | null }>('/users/me')).settings?.[INTRO_SEEN] === true
 
 export async function getProjections(portfolioId: string, currency: string): Promise<ProjectionState> {
-  if (isDemoPortfolio(portfolioId)) return later(structuredClone(stateOf(portfolioId, currency)))
   // The API gives every portfolio Scenario A, and the last scenario can't be deleted, so there's always one.
   const [list, seen] = await Promise.all([fetchScenarios(portfolioId), introSeen()])
   const rules = list.flatMap((s) => s.rules ?? []).flatMap((r) => toRule(r) ?? [])
@@ -231,22 +203,6 @@ const pointAt = (month: number, p: Omit<ApiPoint, 'month'>, metric: ProjectionMe
   return { date: date.toISOString().slice(0, 10), value, assets: p.assets, debts: p.debts }
 }
 
-/** The demo's change from today (the mock engine's points; a real projection's change is the API's). */
-const mockChange = (points: ProjectionPoint[], months: number): ProjectionChange | null => {
-  const start = points[0]?.value
-  const end = points[months]?.value
-  if (start == null || end == null) return null
-  return { amount: end - start, pct: start ? ((end - start) / Math.abs(start)) * 100 : null }
-}
-
-/** The demo scenario's months 0 … `months`, from the mock engine. */
-const mockProjection = (portfolioId: string, scenarioId: string, months: number) =>
-  project(
-    MOCK_BASELINE,
-    (store.get(portfolioId)?.rules ?? []).filter((r) => r.scenario_id === scenarioId),
-    months,
-  )
-
 /** A scenario's monthly projection from today to `years` ahead, valued as `metric` asks, and the API's change to its end. */
 export async function getProjectionChart(
   portfolioId: string,
@@ -254,10 +210,6 @@ export async function getProjectionChart(
   years: number,
   metric: ProjectionMetric,
 ): Promise<ProjectionChart> {
-  if (isDemoPortfolio(portfolioId)) {
-    const points = mockProjection(portfolioId, scenarioId, years * 12)
-    return later({ points, change: mockChange(points, years * 12), warnings: [] })
-  }
   const chart = await api<{
     points: ApiPoint[] | null
     change_amount: number
@@ -290,13 +242,6 @@ export async function getProjectionMilestones(
   scenarioId: string,
   metric: ProjectionMetric,
 ): Promise<ProjectionMilestones> {
-  if (isDemoPortfolio(portfolioId)) {
-    const points = mockProjection(portfolioId, scenarioId, 240)
-    return later({
-      start: points[0],
-      at: Object.fromEntries(points.map((p, months) => [months, { ...p, change: mockChange(points, months) }])),
-    })
-  }
   const result = await api<{
     starting_net_worth: number
     starting_assets: number
@@ -318,41 +263,31 @@ export async function getProjectionMilestones(
   }
 }
 
-/**
- * Saves each edit: the demo's in memory (answering the new state), a real portfolio's through the API (answering
- * nothing; the caller reloads).
- */
+/** Saves each edit through the API (answering nothing; the caller reloads). */
 export const saves: { [K in keyof Edits]: (portfolioId: string, vars: EditVars<K>) => Promise<ProjectionState | void> } = {
   toggle: async (portfolioId, vars) => {
-    if (isDemoPortfolio(portfolioId)) return applyEdit(portfolioId, edits.toggle, vars)
     await Promise.all(vars.ids.map((id) => api(rulePath(portfolioId, id), { method: 'PATCH', body: { is_active: vars.enabled } })))
   },
   addRule: async (portfolioId, rule) => {
-    if (isDemoPortfolio(portfolioId)) return applyEdit(portfolioId, edits.addRule, rule)
     await postRule(portfolioId, rule.scenario_id, rule.template, rule.values)
   },
   updateRule: async (portfolioId, vars) => {
-    if (isDemoPortfolio(portfolioId)) return applyEdit(portfolioId, edits.updateRule, vars)
     const config = toConfig(ruleOf(vars.id).template, vars.values)
     await api(rulePath(portfolioId, vars.id), { method: 'PATCH', body: { config } })
   },
   removeRule: async (portfolioId, id) => {
-    if (isDemoPortfolio(portfolioId)) return applyEdit(portfolioId, edits.removeRule, id)
     await api(rulePath(portfolioId, id), { method: 'DELETE' })
   },
   updateScenario: async (portfolioId, vars) => {
-    if (isDemoPortfolio(portfolioId)) return applyEdit(portfolioId, edits.updateScenario, vars)
     await api(`${scenariosPath(portfolioId)}/${vars.id}`, {
       method: 'PATCH',
       body: { name: vars.name, color: vars.color },
     })
   },
   removeScenario: async (portfolioId, id) => {
-    if (isDemoPortfolio(portfolioId)) return applyEdit(portfolioId, edits.removeScenario, id)
     await api(`${scenariosPath(portfolioId)}/${id}`, { method: 'DELETE' })
   },
-  seenIntro: async (portfolioId, vars) => {
-    if (isDemoPortfolio(portfolioId)) return applyEdit(portfolioId, edits.seenIntro, vars)
+  seenIntro: async (_portfolioId, _vars) => {
     await api('/users/me', { method: 'PATCH', body: { settings: { [INTRO_SEEN]: true } } })
   },
 }

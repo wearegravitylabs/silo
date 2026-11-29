@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useDashboardMovers } from '../../queries'
-import { MOVER_WINDOWS, type DashboardMock, type DashboardMover, type DashboardPeriod, type MoverWindow } from '../../types'
+import { MOVER_WINDOWS, type DashboardMover, type DashboardPeriod, type MoverWindow } from '../../types'
 import { MoversIcon } from '../shared/icons'
 import { PlaceholderRow } from '../shared/placeholder-row'
 
@@ -23,16 +23,14 @@ export function MoversCard({
   movers: today,
   portfolioId,
   period,
-  mock,
 }: {
   kind: 'gainers' | 'losers'
   movers: DashboardMover[]
   portfolioId: string
   period: DashboardPeriod
-  mock?: DashboardMock
 }) {
   const [moverWindow, setMoverWindow] = useState<MoverWindow>('Today')
-  const other = useDashboardMovers(portfolioId, period, mock, moverWindow, moverWindow !== 'Today')
+  const other = useDashboardMovers(portfolioId, period, moverWindow, moverWindow !== 'Today')
   const movers = moverWindow === 'Today' ? today : (other.data?.top_movers[kind] ?? [])
 
   return (

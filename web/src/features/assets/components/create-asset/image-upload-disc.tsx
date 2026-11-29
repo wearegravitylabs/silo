@@ -10,8 +10,7 @@ const badge =
 
 /**
  * 64px image picker for an asset: a grey disc with an upload badge, then the picked image with a ⋯ badge (Change image,
- * Remove image). Reports a local preview URL (the mock keeps it as the asset's image); a replaced or removed one is
- * revoked.
+ * Remove image). Reports a local preview URL (uploaded when the asset is saved); a replaced or removed one is revoked.
  */
 export function ImageUploadDisc({
   value,

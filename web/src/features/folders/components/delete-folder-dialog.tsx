@@ -14,14 +14,14 @@ import {
 import type { Folder } from '../types'
 
 /**
- * Delete Folder – {name}: pick the folder its items move to (a default folder, else the first, to start with), then
+ * Delete Folder – {name}: pick the folder its items move to (`suggestedId`, its neighbour, to start with), then
  * delete. `folders` are the other folders, already coloured. Items always need a folder, so the only folder can be
  * deleted only once it's empty.
  */
 export function DeleteFolderDialog({
   folder,
   folders,
-  defaultId,
+  suggestedId,
   count = 0,
   counts,
   noun,
@@ -33,7 +33,8 @@ export function DeleteFolderDialog({
   /** The folder being deleted; kept while the dialog closes */
   folder: Folder | null
   folders: Array<Pick<Folder, 'id' | 'name' | 'color'>>
-  defaultId: string
+  /** Picked to start with: the folder beside the one being deleted */
+  suggestedId: string | null
   /** Items in the folder being deleted */
   count?: number
   counts?: Record<string, number>
@@ -48,12 +49,12 @@ export function DeleteFolderDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent role="alertdialog">
-        {/* Keyed so each open starts on the default folder */}
+        {/* Keyed so each open starts on the suggested folder */}
         <DeleteFolderBody
           key={folder?.id}
           name={folder?.name ?? ''}
           folders={folders}
-          defaultId={defaultId}
+          suggestedId={suggestedId}
           count={count}
           counts={counts}
           noun={noun}
@@ -68,7 +69,7 @@ export function DeleteFolderDialog({
 function DeleteFolderBody({
   name,
   folders,
-  defaultId,
+  suggestedId,
   count,
   counts,
   noun,
@@ -77,14 +78,16 @@ function DeleteFolderBody({
 }: {
   name: string
   folders: Array<Pick<Folder, 'id' | 'name' | 'color'>>
-  defaultId: string
+  suggestedId: string | null
   count: number
   counts?: Record<string, number>
   noun: string
   pending?: boolean
   onConfirm: (moveTo: string | null) => void
 }) {
-  const [moveTo, setMoveTo] = useState(() => (folders.some((f) => f.id === defaultId) ? defaultId : (folders[0]?.id ?? null)))
+  const [moveTo, setMoveTo] = useState(() =>
+    suggestedId && folders.some((f) => f.id === suggestedId) ? suggestedId : (folders[0]?.id ?? null),
+  )
   const items = `${noun.toLowerCase()}${count === 1 ? '' : 's'}`
   // The only folder, with items left in it: they'd have nowhere to go.
   const stuck = !moveTo && count > 0

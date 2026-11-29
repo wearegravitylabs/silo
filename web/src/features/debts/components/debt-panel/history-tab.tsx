@@ -90,7 +90,7 @@ const money = (value: number, currency: string) => formatMoney(value, currency, 
 
 /** One balance change: what happened and the new balance; how much it moved (the API's move) and the balance before. */
 function HistoryCard({ entry, currency }: { entry: DebtHistoryEntry; currency: string }) {
-  // The demo's mock entries carry no move, so it's taken from the two balances there.
+  // The API's move; worked out from the two balances should an entry come without one.
   const delta = entry.change !== undefined ? entry.change : entry.previous === null ? null : entry.balance - entry.previous
 
   return (

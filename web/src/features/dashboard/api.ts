@@ -1,12 +1,9 @@
 import { api } from '@/lib/api-client'
-import { isDemoPortfolio } from '@/lib/demo'
-import type { DashboardDataStatus, DashboardMock, DashboardPeriod, DashboardResponse, MoverWindow } from './types'
-import { emptyDashboard, mockDashboard } from './mock-data'
+import type { DashboardDataStatus, DashboardPeriod, DashboardResponse, MoverWindow } from './types'
 
 // A real portfolio's dashboard is the API's (GET /portfolios/:id/dashboard), shown as it comes: the figures are
 // worked out there, not here. Asset class and currency names come from the API's lists of them.
 // TODO: insights (the AI card) come from silo-cloud's API, so the card stays empty here.
-// Mock: the demo portfolio has data; `mock` forces the busy or empty mock (the dev gallery).
 
 interface ApiAllocItem {
   key: string
@@ -154,13 +151,6 @@ async function apiDashboard(portfolioId: string, period: DashboardPeriod, movers
   }
 }
 
-/** The dashboard for a chart period, its top movers over `movers` (the mocks have one set of movers). */
-export const getDashboard = (portfolioId: string, period: DashboardPeriod, mock?: DashboardMock, movers: MoverWindow = 'Today') => {
-  if (!mock && !isDemoPortfolio(portfolioId)) return apiDashboard(portfolioId, period, movers)
-  return new Promise<DashboardResponse>((resolve) =>
-    setTimeout(() => {
-      const busy = mock ? mock === 'busy' : portfolioId === 'demo'
-      resolve(busy ? mockDashboard(period) : emptyDashboard(period))
-    }, 800),
-  )
-}
+/** The dashboard for a chart period, and its top movers over `movers`. */
+export const getDashboard = (portfolioId: string, period: DashboardPeriod, movers: MoverWindow = 'Today') =>
+  apiDashboard(portfolioId, period, movers)

@@ -26,7 +26,7 @@ import { FolderFormDialog, foldersQuery, FolderTabs, useFolderMutations, useFold
 import { usePortfolio } from '@/features/portfolios'
 import { useAskSiloAi } from '@/features/silo-ai'
 import { getErrorMessage } from '@/lib/api-client'
-import { defaultFolderId, folderColor } from '@/lib/folders'
+import { folderColor } from '@/lib/folders'
 import { AssetsSkeleton } from './-components/assets-skeleton'
 
 interface AssetsSearch {
@@ -35,8 +35,6 @@ interface AssetsSearch {
   /** Open the Create Asset sheet (e.g. from the dashboard's quick actions); with no folder yet, Create Folder first */
   create?: boolean
 }
-
-const DEFAULT_FOLDER = defaultFolderId('asset')
 
 export const Route = createFileRoute('/portfolio/$portfolioId/assets')({
   validateSearch: (search: Record<string, unknown>): AssetsSearch => ({
@@ -77,7 +75,7 @@ function AssetsPage() {
   const folders = useFolders(portfolioId, 'asset')
   const { currency, total } = useAssetsOverview(portfolioId)
   const { data: me } = useMe()
-  const { move, remove, refile } = useAssetMutations(portfolioId)
+  const { move, remove } = useAssetMutations(portfolioId)
   const { create: createFolder } = useFolderMutations(portfolioId, 'asset')
   const counts = useAssetFolderCounts(portfolioId)
   const ask = useAskSiloAi()
@@ -154,7 +152,6 @@ function AssetsPage() {
         folderType="asset"
         onOrganize={() => ask('Organize my assets into folders')}
         counts={counts}
-        onDeleted={(from, to) => refile.mutate({ from, to })}
       >
         <AssetsOverview folderName={folder?.name ?? 'Assets'} assets={assets} currency={currency} loading={isPending} />
       </FolderTabs>
@@ -176,7 +173,7 @@ function AssetsPage() {
           key={panel.n}
           asset={viewed}
           portfolioId={portfolioId}
-          folder={coloredFolders.find((f) => f.id === (viewed.folder_id ?? DEFAULT_FOLDER))}
+          folder={coloredFolders.find((f) => f.id === viewed.folder_id)}
           owner={{ name: me ? `${me.first_name} ${me.last_name}`.trim() : 'You', avatar_url: me?.avatar_url ?? null }}
           portfolioTotal={total}
           open={panel.open}
@@ -195,7 +192,7 @@ function AssetsPage() {
       <MoveFolderDialog
         itemId={moving?.asset.id ?? null}
         noun="Asset"
-        currentId={moving?.asset.folder_id ?? DEFAULT_FOLDER}
+        currentId={moving?.asset.folder_id ?? null}
         selectedId={moving?.picked}
         folders={coloredFolders}
         counts={counts}

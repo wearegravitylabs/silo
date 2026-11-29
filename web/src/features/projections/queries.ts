@@ -35,8 +35,8 @@ export const useProjectionMilestones = (portfolioId: string, scenarioId: string,
   })
 
 /**
- * One mutation per edit: patches the cache at once (so toggles and edits feel instant), then takes the saved state:
- * the mock's answer, or a reload from the API.
+ * One mutation per edit: patches the cache at once (so toggles and edits feel instant), then reloads the saved state
+ * from the API.
  */
 const useEdit = <V>(
   portfolioId: string,

@@ -25,8 +25,8 @@ export function MoveFolderDialog({
   itemId: string | null
   /** Singular item name for the folder counts ("Asset", "Debt") */
   noun: string
-  /** The folder it's filed in (the default folder when unfiled) */
-  currentId: string
+  /** The folder it's filed in; null when it's in none (its folder was deleted) */
+  currentId: string | null
   selectedId?: string | null
   folders: FolderChoice[]
   counts?: Record<string, number>
@@ -66,8 +66,8 @@ function MoveBody({
   onMove,
   onAddFolder,
 }: {
-  currentId: string
-  initialId: string
+  currentId: string | null
+  initialId: string | null
   noun: string
   folders: FolderChoice[]
   counts?: Record<string, number>
@@ -98,7 +98,13 @@ function MoveBody({
             Close
           </Button>
         </DialogClose>
-        <Button size="xs" disabled={picked === currentId} loading={pending} loadingText="Saving…" onClick={() => onMove(picked)}>
+        <Button
+          size="xs"
+          disabled={!picked || picked === currentId}
+          loading={pending}
+          loadingText="Saving…"
+          onClick={() => picked && onMove(picked)}
+        >
           Save Changes
         </Button>
       </DialogFooter>

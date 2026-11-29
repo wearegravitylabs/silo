@@ -187,7 +187,17 @@ function ProjectionsPage() {
           activeId={active.id}
           onSelect={(scenario) => setSearch({ scenario })}
           onEdit={(id, patch) => updateScenario.mutate({ id, ...patch })}
-          onDelete={(id, done) => removeScenario.mutate(id, { onSuccess: done })}
+          onDelete={(id, done) => {
+            // Select the scenario beside it (before, or after for the first) rather than jumping back to the first.
+            const i = state.scenarios.findIndex((s) => s.id === id)
+            const next = (state.scenarios[i - 1] ?? state.scenarios[i + 1])?.id
+            removeScenario.mutate(id, {
+              onSuccess: () => {
+                if (id === active.id && next) setSearch({ scenario: next })
+                done()
+              },
+            })
+          }}
           deleting={removeScenario.isPending}
           onAdd={() => setCreating(true)}
         />

@@ -1,6 +1,6 @@
 import { PageHeader } from '@/components/page-header'
 import { useDashboard } from '../../queries'
-import type { DashboardMock, DashboardPeriod } from '../../types'
+import type { DashboardPeriod } from '../../types'
 import { AiInsightsCard } from '../cards/ai-insights-card'
 import { AllocationCard } from '../cards/allocation-card'
 import { DashboardSkeleton } from './dashboard-skeleton'
@@ -18,7 +18,6 @@ export function DashboardOverview({
   portfolioName,
   firstName,
   period,
-  mock,
   onPeriodChange,
   onAddAsset,
   onAddDebt,
@@ -29,15 +28,13 @@ export function DashboardOverview({
   portfolioName: string
   firstName?: string
   period: DashboardPeriod
-  /** Force the busy or empty mock (dev: ?mock=busy|empty). */
-  mock?: DashboardMock
   onPeriodChange: (period: DashboardPeriod) => void
   onAddAsset: (type: QuickAssetType) => void
   onAddDebt: () => void
   onUploadDocument: () => void
   onTalkToAi: () => void
 }) {
-  const { data: dashboard } = useDashboard(portfolioId, period, mock)
+  const { data: dashboard } = useDashboard(portfolioId, period)
   if (!dashboard) return <DashboardSkeleton />
 
   const title = <h1 className="truncate text-xl leading-7">{firstName ? `Welcome ${firstName}` : 'Welcome'}</h1>
@@ -63,8 +60,8 @@ export function DashboardOverview({
         </div>
         <AllocationCard portfolioId={portfolioId} allocation={dashboard.allocation} />
         <div className="flex flex-col gap-4 @2xl:flex-row">
-          <MoversCard kind="gainers" movers={dashboard.top_movers.gainers} portfolioId={portfolioId} period={period} mock={mock} />
-          <MoversCard kind="losers" movers={dashboard.top_movers.losers} portfolioId={portfolioId} period={period} mock={mock} />
+          <MoversCard kind="gainers" movers={dashboard.top_movers.gainers} portfolioId={portfolioId} period={period} />
+          <MoversCard kind="losers" movers={dashboard.top_movers.losers} portfolioId={portfolioId} period={period} />
         </div>
         <DebtCard portfolioId={portfolioId} debts={dashboard.debts} />
       </div>
