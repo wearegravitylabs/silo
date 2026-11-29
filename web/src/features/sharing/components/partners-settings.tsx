@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/api-client'
 import { useMemberMutations, useMembers } from '../queries'
 import type { Member, ShareOwner } from '../types'
 import { InvitePartnerDialog } from './invite-partner-dialog'
@@ -78,7 +80,13 @@ export function PartnersSettings({ portfolioId, owner }: { portfolioId: string; 
         open={editing && !invited}
         onOpenChange={(open) => !open && close()}
         pending={update.isPending}
-        onSave={(patch) => shown && update.mutate({ id: shown.id, ...patch }, { onSuccess: close })}
+        onSave={(patch) =>
+          shown &&
+          update.mutate(
+            { id: shown.id, ...patch },
+            { onSuccess: close, onError: (err) => toast.error(getErrorMessage(err, 'Couldn’t update their access. Try again.')) },
+          )
+        }
       />
 
       <RevokeMemberDialog
@@ -86,7 +94,13 @@ export function PartnersSettings({ portfolioId, owner }: { portfolioId: string; 
         open={revoking}
         onOpenChange={(open) => !open && close()}
         pending={revoke.isPending}
-        onConfirm={() => shown && revoke.mutate(shown.id, { onSuccess: close })}
+        onConfirm={() =>
+          shown &&
+          revoke.mutate(shown.id, {
+            onSuccess: close,
+            onError: (err) => toast.error(getErrorMessage(err, 'Couldn’t remove their access. Try again.')),
+          })
+        }
       />
     </>
   )

@@ -1,53 +1,80 @@
-import { mockDelay } from '@/lib/mock'
+import { api } from '@/lib/api-client'
 import type { AccessRole, Member, MemberInput, SectionKey } from './types'
 
-// TODO: mocked until the sharing endpoints exist — GET/POST /portfolios/:id/members, PATCH …/:memberId,
-// POST …/:memberId/resend, DELETE …/:memberId. In memory per portfolio, starting empty.
-const DELAY = 500
-const later = mockDelay(DELAY)
-const fail = (message: string) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error(message)), DELAY))
+// A portfolio's people are the API's. A member is addressed by their user id: inviting someone makes them an account
+// if they have none, so every invite has one. The design's "partner" is the API's "editor". Invite emails go out
+// through the API's mail service (TODO: they need a working Resend key); the invite stands without the email.
 
-const store = new Map<string, Member[]>()
-const membersOf = (portfolioId: string) => {
-  if (!store.has(portfolioId)) store.set(portfolioId, [])
-  return store.get(portfolioId)!
+interface ApiMember {
+  user_id: string
+  role: 'owner' | 'editor' | 'viewer'
+  status: 'active' | 'invited'
+  invited_email?: string | null
+  joined_at?: string | null
+  sections?: SectionKey[] | null
+  user?: { email: string; first_name?: string | null; last_name?: string | null; avatar_url?: string | null } | null
 }
-const taken = (list: Member[], email: string, except?: string) =>
-  list.some((m) => m.id !== except && m.email.toLowerCase() === email.toLowerCase())
+
+const toApiRole = (role: AccessRole) => (role === 'partner' ? 'editor' : 'viewer')
+
+const toMember = (m: ApiMember): Member => {
+  const name = [m.user?.first_name, m.user?.last_name].filter(Boolean).join(' ')
+  return {
+    id: m.user_id,
+    name: name || undefined,
+    email: m.user?.email || m.invited_email || '',
+    avatarUrl: m.user?.avatar_url || null,
+    role: m.role === 'owner' ? 'owner' : m.role === 'editor' ? 'partner' : 'viewer',
+    status: m.status,
+    sections: m.sections ?? [],
+    joined_at: m.joined_at?.slice(0, 10),
+  }
+}
+
+const membersPath = (portfolioId: string) => `/portfolios/${portfolioId}/members`
 
 /** Everyone with access or an open invite, except the owner. */
-export const listMembers = (portfolioId: string) => later(membersOf(portfolioId).map((m) => ({ ...m })))
+export const listMembers = async (portfolioId: string) =>
+  ((await api<ApiMember[] | null>(membersPath(portfolioId))) ?? []).map(toMember).filter((m) => m.role !== 'owner')
 
-export const inviteMember = (portfolioId: string, input: MemberInput): Promise<Member> => {
-  const list = membersOf(portfolioId)
-  if (taken(list, input.email)) return fail('This person already has access or an invite')
-  const member: Member = { id: crypto.randomUUID(), ...input, status: 'invited' }
-  list.push(member)
-  return later({ ...member })
+/** Invites someone (an email goes to them; they also see it in the app). Answers the updated list's new member. */
+export const inviteMember = async (portfolioId: string, input: MemberInput): Promise<Member> => {
+  await api(membersPath(portfolioId), {
+    method: 'POST',
+    body: { email: input.email, role: toApiRole(input.role), sections: input.sections },
+  })
+  const added = (await listMembers(portfolioId)).find((m) => m.email.toLowerCase() === input.email.toLowerCase())
+  if (!added) throw new Error('The invite was sent, but couldn’t be found. Refresh to see it.')
+  return added
 }
 
-/** Change an active member's role and sections. */
-export const updateMember = (portfolioId: string, memberId: string, patch: { role: AccessRole; sections: SectionKey[] }) => {
-  const member = membersOf(portfolioId).find((m) => m.id === memberId)
-  if (!member) return fail('This person no longer has access')
-  Object.assign(member, patch)
-  return later({ ...member })
-}
+/** Change a member's role and sections. */
+export const updateMember = async (portfolioId: string, memberId: string, patch: { role: AccessRole; sections: SectionKey[] }) =>
+  toMember(
+    await api<ApiMember>(`${membersPath(portfolioId)}/${memberId}`, {
+      method: 'PATCH',
+      body: { role: toApiRole(patch.role), sections: patch.sections },
+    }),
+  )
 
-/** Edit an open invite and send it again. */
-export const resendInvite = (portfolioId: string, memberId: string, input: MemberInput) => {
-  const list = membersOf(portfolioId)
-  const member = list.find((m) => m.id === memberId)
-  if (!member) return fail('This invite no longer exists')
-  if (taken(list, input.email, memberId)) return fail('This person already has access or an invite')
-  Object.assign(member, input)
-  return later({ ...member })
+/**
+ * Edit an open invite and send it again. A new email can't be changed in place: the old invite is cancelled and a new
+ * one sent.
+ */
+export const resendInvite = async (portfolioId: string, memberId: string, input: MemberInput) => {
+  const current = (await listMembers(portfolioId)).find((m) => m.id === memberId)
+  if (!current) throw new Error('This invite no longer exists')
+  if (current.email.toLowerCase() !== input.email.toLowerCase()) {
+    await revokeMember(portfolioId, memberId)
+    return inviteMember(portfolioId, input)
+  }
+  await updateMember(portfolioId, memberId, input)
+  await api(`${membersPath(portfolioId)}/${memberId}/resend`, { method: 'POST' })
+  return { ...current, ...input }
 }
 
 /** Remove someone's access, or cancel their invite. */
-export const revokeMember = (portfolioId: string, memberId: string) => {
-  const list = membersOf(portfolioId)
-  const i = list.findIndex((m) => m.id === memberId)
-  if (i !== -1) list.splice(i, 1)
-  return later(null)
+export const revokeMember = async (portfolioId: string, memberId: string) => {
+  await api(`${membersPath(portfolioId)}/${memberId}`, { method: 'DELETE' })
+  return null
 }
