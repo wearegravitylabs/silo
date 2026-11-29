@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toastDone } from '@/components/ui/sonner'
 import { formatFileSizeShort } from '@/lib/format'
+import { checkDocumentSizes, DOCUMENT_MAX_LABEL } from '@/lib/uploads'
 import { cn } from '@/lib/utils'
 
 export interface PanelDocument {
@@ -57,7 +58,11 @@ export function DocumentsTabView({
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-  const uploadAll = (files: FileList | null) => Array.from(files ?? []).forEach(onUpload)
+  const uploadAll = (files: FileList | null) => {
+    const { accepted, tooLarge } = checkDocumentSizes(files ?? [])
+    tooLarge.forEach((file) => toast.error(`${file.name} is over ${DOCUMENT_MAX_LABEL}`))
+    accepted.forEach(onUpload)
+  }
   const empty = !documents?.length && !uploads.length
   // Kept while the confirm closes.
   const [deleting, setDeleting] = useState<{ id: string; open: boolean } | null>(null)

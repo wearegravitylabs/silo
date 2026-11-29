@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   useVaultDocumentMutations,
@@ -12,6 +13,8 @@ import {
   vaultDocumentsQuery,
   vaultStatusQuery,
 } from '@/features/vault'
+import { getErrorMessage } from '@/lib/api-client'
+import { checkDocumentSizes, DOCUMENT_MAX_LABEL } from '@/lib/uploads'
 
 export const Route = createFileRoute('/portfolio/$portfolioId/vault')({
   loader: ({ context: { queryClient }, params: { portfolioId } }) =>
@@ -50,7 +53,11 @@ function VaultPage() {
         multiple
         hidden
         onChange={(e) => {
-          Array.from(e.target.files ?? []).forEach((file) => upload.mutate(file))
+          const { accepted, tooLarge } = checkDocumentSizes(e.target.files ?? [])
+          tooLarge.forEach((file) => toast.error(`${file.name} is over ${DOCUMENT_MAX_LABEL}`))
+          accepted.forEach((file) =>
+            upload.mutate(file, { onError: (err) => toast.error(getErrorMessage(err, `Couldn’t upload ${file.name}. Try again.`)) }),
+          )
           e.target.value = ''
         }}
       />

@@ -63,7 +63,10 @@ export function VaultSetupDialog({
                 submit()
               }}
             >
-              <p className="text-xs leading-5">Vault password will be required every time you want to access the vault feature.</p>
+              <p className="text-xs leading-5">
+                Vault password will be required every time you want to access the vault feature. Keep it safe: it can’t be reset, and a
+                forgotten password means the vault’s files can’t be opened.
+              </p>
               <FormField
                 label="Password"
                 htmlFor={fieldId}
