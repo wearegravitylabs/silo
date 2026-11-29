@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
+import { MoveFolderDialog } from '@/components/move-folder-dialog'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AssetPanel,
@@ -12,7 +13,6 @@ import {
   AssetTable,
   CreateAssetSheet,
   DeleteAssetDialog,
-  MoveAssetDialog,
   useAsset,
   useAssetFolderCounts,
   useAssetMutations,
@@ -192,8 +192,9 @@ function AssetsPage() {
         pending={remove.isPending}
         onConfirm={confirmDelete}
       />
-      <MoveAssetDialog
-        assetId={moving?.asset.id ?? null}
+      <MoveFolderDialog
+        itemId={moving?.asset.id ?? null}
+        noun="Asset"
         currentId={moving?.asset.folder_id ?? DEFAULT_FOLDER}
         selectedId={moving?.picked}
         folders={coloredFolders}

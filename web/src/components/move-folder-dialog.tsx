@@ -1,15 +1,16 @@
 import { useState } from 'react'
-import { FolderChoiceList } from '@/components/folder-choice-list'
+import { FolderChoiceList, type FolderChoice } from '@/components/folder-choice-list'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import type { FolderRef } from '../types'
 
 /**
- * Move Folders: "Folders (n)" with an Add Folder card, then a card per folder, the asset's own ticked. Save Changes
- * once another is picked. `selectedId` preselects a folder instead (e.g. one just made with Add Folder).
+ * Move Folders (an asset or a debt): "Folders (n)" with an Add Folder card, then a card per folder, the item's own
+ * ticked. Save Changes once another is picked. `selectedId` preselects a folder instead (e.g. one just made with Add
+ * Folder).
  */
-export function MoveAssetDialog({
-  assetId,
+export function MoveFolderDialog({
+  itemId,
+  noun,
   currentId,
   selectedId,
   folders,
@@ -20,12 +21,14 @@ export function MoveAssetDialog({
   onMove,
   onAddFolder,
 }: {
-  /** The asset being moved; kept while the dialog closes */
-  assetId: string | null
+  /** The item being moved; kept while the dialog closes */
+  itemId: string | null
+  /** Singular item name for the folder counts ("Asset", "Debt") */
+  noun: string
   /** The folder it's filed in (the default folder when unfiled) */
   currentId: string
   selectedId?: string | null
-  folders: FolderRef[]
+  folders: FolderChoice[]
   counts?: Record<string, number>
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -36,13 +39,14 @@ export function MoveAssetDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-describedby={undefined}>
-        {/* Remounted per asset (and per preselected folder), so the pick starts over */}
+        {/* Remounted per item (and per preselected folder), so the pick starts over */}
         <MoveBody
-          key={`${assetId}:${selectedId ?? ''}`}
+          key={`${itemId}:${selectedId ?? ''}`}
           currentId={currentId}
           initialId={selectedId ?? currentId}
           folders={folders}
           counts={counts}
+          noun={noun}
           pending={pending}
           onMove={onMove}
           onAddFolder={onAddFolder}
@@ -57,13 +61,15 @@ function MoveBody({
   initialId,
   folders,
   counts,
+  noun,
   pending,
   onMove,
   onAddFolder,
 }: {
   currentId: string
   initialId: string
-  folders: FolderRef[]
+  noun: string
+  folders: FolderChoice[]
   counts?: Record<string, number>
   pending?: boolean
   onMove: (folderId: string) => void
@@ -81,7 +87,7 @@ function MoveBody({
           value={picked}
           onChange={setPicked}
           counts={counts}
-          noun="Asset"
+          noun={noun}
           onAdd={onAddFolder}
           label="Move to folder"
         />

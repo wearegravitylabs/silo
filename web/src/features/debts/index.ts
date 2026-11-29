@@ -11,6 +11,7 @@ export {
   useDebtsOverview,
   useDeleteDebt,
   useExportDebts,
+  useMoveDebt,
   useRefileDebtFolder,
 } from './queries'
 export type { Debt, DebtsOverview } from './types'

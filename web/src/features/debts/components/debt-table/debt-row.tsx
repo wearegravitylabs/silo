@@ -15,6 +15,7 @@ export function DebtRow({
   selected,
   onSelect,
   onView,
+  onMove,
   onAddRule,
   onDelete,
 }: {
@@ -22,6 +23,7 @@ export function DebtRow({
   selected: boolean
   onSelect: (selected: boolean) => void
   onView?: () => void
+  onMove?: () => void
   onAddRule?: () => void
   onDelete?: () => void
 }) {
@@ -56,7 +58,14 @@ export function DebtRow({
         </div>
       </td>
       <td className="pr-3 text-right md:pr-4">
-        <DebtRowMenu name={debt.name} onOpenChange={setMenuOpen} onView={onView} onAddRule={onAddRule} onDelete={onDelete} />
+        <DebtRowMenu
+          name={debt.name}
+          onOpenChange={setMenuOpen}
+          onView={onView}
+          onMove={onMove}
+          onAddRule={onAddRule}
+          onDelete={onDelete}
+        />
       </td>
     </tr>
   )

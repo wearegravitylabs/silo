@@ -99,6 +99,19 @@ export const listDebts = async (portfolioId: string, folderId?: string): Promise
   return later(all ? [...debts] : debts.filter((d) => d.folder_id === folderId))
 }
 
+/** Files a debt in another folder (the demo's default folder unfiles it). */
+export const moveDebt = async (portfolioId: string, debtId: string, folderId: string): Promise<Debt> => {
+  if (!isDemoPortfolio(portfolioId)) {
+    if (folderId === defaultFolderId('debt')) throw new Error('Pick a folder for this debt')
+    return toDebt(await api<ApiDebt>(`${debtsPath(portfolioId)}/${debtId}`, { method: 'PATCH', body: { folder_id: folderId } }))
+  }
+  const list = debtsOf(portfolioId)
+  const i = list.findIndex((d) => d.id === debtId)
+  if (i === -1) throw new Error('This debt no longer exists')
+  list[i] = { ...list[i], folder_id: folderId === defaultFolderId('debt') ? null : folderId, updated_at: new Date().toISOString() }
+  return later({ ...list[i] })
+}
+
 /**
  * Files a deleted folder's debts in `to` (the default folder unfiles them). Demo only: the API's are moved before the
  * folder is deleted (see the folders feature).

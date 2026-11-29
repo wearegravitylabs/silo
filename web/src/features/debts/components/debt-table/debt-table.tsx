@@ -35,6 +35,7 @@ export function DebtTable({
   dimmed,
   noneMessage = { title: 'No Debts Yet', body: 'Once you create a debt, it will appear here' },
   onView,
+  onMove,
   onAddRule,
   onDelete,
 }: {
@@ -46,6 +47,7 @@ export function DebtTable({
   /** Row menu → View details */
   onView?: (debt: Debt) => void
   /** Row menu → Add Auto-pilot */
+  onMove?: (debt: Debt) => void
   onAddRule?: (debt: Debt) => void
   /** Row menu → Delete Debt */
   onDelete?: (debt: Debt) => void
@@ -113,6 +115,7 @@ export function DebtTable({
           selected={view.isSelected(debt.id)}
           onSelect={(on) => view.toggle(debt.id, on)}
           onView={onView && (() => onView(debt))}
+          onMove={onMove && (() => onMove(debt))}
           onAddRule={onAddRule && (() => onAddRule(debt))}
           onDelete={onDelete && (() => onDelete(debt))}
         />

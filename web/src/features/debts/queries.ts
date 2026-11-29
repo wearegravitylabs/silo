@@ -18,6 +18,7 @@ import {
   listDebtNotes,
   listDebtRules,
   listDebts,
+  moveDebt,
   refileDebtFolder,
   saveDebtNote,
   saveDebtRule,
@@ -74,6 +75,15 @@ export const useDeleteDebt = (portfolioId: string) => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (debtId: string) => deleteDebt(portfolioId, debtId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: debtKeys.all(portfolioId) }),
+  })
+}
+
+/** Files a debt in another folder; refetches every debt query (lists, counts, totals). */
+export const useMoveDebt = (portfolioId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, folderId }: { id: string; folderId: string }) => moveDebt(portfolioId, id, folderId),
     onSuccess: () => qc.invalidateQueries({ queryKey: debtKeys.all(portfolioId) }),
   })
 }
