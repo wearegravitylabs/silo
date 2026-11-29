@@ -15,6 +15,8 @@ export interface AssetItem {
   ticker: string | null
   logo_url: string | null
   investability: Investability
+  /** False for types whose investability the API presets (stocks, crypto, real estate, …) */
+  investability_editable: boolean
   /** Value of the part you own, in `converted_currency` */
   owned_value_converted: number
   converted_currency: string

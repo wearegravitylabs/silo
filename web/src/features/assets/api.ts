@@ -28,6 +28,7 @@ export interface ApiAsset {
   ticker: string
   quantity: number
   investability: 'cash' | 'investable' | 'non_investable'
+  investability_editable?: boolean
   logo_url: string
   ownership_pct: number
   metadata?: { detail?: string; status?: string; color?: string; pictures?: string[] } | null
@@ -57,6 +58,7 @@ export const toAssetItem = (a: ApiAsset): AssetItem => ({
   ticker: a.ticker || null,
   logo_url: a.logo_url || null,
   investability: a.investability === 'non_investable' ? 'non_investable' : 'investable',
+  investability_editable: a.investability_editable ?? true,
   owned_value_converted: a.owned_value_converted,
   converted_currency: a.converted_currency,
   total_quantity: HELD_IN_UNITS.includes(a.asset_type) ? a.quantity : null,
