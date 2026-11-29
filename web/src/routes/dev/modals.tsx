@@ -19,6 +19,9 @@ import {
 import { PreviewMode } from '@/components/ui/preview-mode'
 import { cn } from '@/lib/utils'
 
+/** Stands in for a portfolio: the dialogs render as they would; anything they save would go to the API and fail. */
+const GALLERY_PORTFOLIO = 'gallery'
+
 const OWNER: ShareOwner = { name: 'Daniel Osonuga', email: 'osonuga.daniel@gmail.com' }
 const TAIWO: Member = {
   id: 'taiwo',
@@ -184,20 +187,29 @@ const STATES: { group: string; id: string; label: string; render: () => ReactNod
     group: 'Vault',
     id: 'vault-change-intro',
     label: 'Change Password — verify',
-    render: () => <ChangeVaultPasswordDialog portfolioId="demo" email={MY_EMAIL} open onOpenChange={noop} />,
+    render: () => <ChangeVaultPasswordDialog portfolioId={GALLERY_PORTFOLIO} email={MY_EMAIL} open onOpenChange={noop} />,
   },
   {
     group: 'Vault',
     id: 'vault-change-code',
     label: 'Change Password — code',
-    render: () => <ChangeVaultPasswordDialog portfolioId="demo" email={MY_EMAIL} open onOpenChange={noop} defaultStep="code" />,
+    render: () => (
+      <ChangeVaultPasswordDialog portfolioId={GALLERY_PORTFOLIO} email={MY_EMAIL} open onOpenChange={noop} defaultStep="code" />
+    ),
   },
   {
     group: 'Vault',
     id: 'vault-change-code-filled',
     label: 'Change Password — code entered',
     render: () => (
-      <ChangeVaultPasswordDialog portfolioId="demo" email={MY_EMAIL} open onOpenChange={noop} defaultStep="code" defaultCode="123456" />
+      <ChangeVaultPasswordDialog
+        portfolioId={GALLERY_PORTFOLIO}
+        email={MY_EMAIL}
+        open
+        onOpenChange={noop}
+        defaultStep="code"
+        defaultCode="123456"
+      />
     ),
   },
   {
@@ -206,7 +218,7 @@ const STATES: { group: string; id: string; label: string; render: () => ReactNod
     label: 'Change Password — invalid code',
     render: () => (
       <ChangeVaultPasswordDialog
-        portfolioId="demo"
+        portfolioId={GALLERY_PORTFOLIO}
         email={MY_EMAIL}
         open
         onOpenChange={noop}
@@ -220,7 +232,9 @@ const STATES: { group: string; id: string; label: string; render: () => ReactNod
     group: 'Vault',
     id: 'vault-change-password',
     label: 'Change Password — new',
-    render: () => <ChangeVaultPasswordDialog portfolioId="demo" email={MY_EMAIL} open onOpenChange={noop} defaultStep="password" />,
+    render: () => (
+      <ChangeVaultPasswordDialog portfolioId={GALLERY_PORTFOLIO} email={MY_EMAIL} open onOpenChange={noop} defaultStep="password" />
+    ),
   },
   {
     group: 'Vault',
@@ -228,7 +242,7 @@ const STATES: { group: string; id: string; label: string; render: () => ReactNod
     label: 'Change Password — filled',
     render: () => (
       <ChangeVaultPasswordDialog
-        portfolioId="demo"
+        portfolioId={GALLERY_PORTFOLIO}
         email={MY_EMAIL}
         open
         onOpenChange={noop}
@@ -243,7 +257,7 @@ const STATES: { group: string; id: string; label: string; render: () => ReactNod
     label: 'Change Password — too short',
     render: () => (
       <ChangeVaultPasswordDialog
-        portfolioId="demo"
+        portfolioId={GALLERY_PORTFOLIO}
         email={MY_EMAIL}
         open
         onOpenChange={noop}
@@ -275,7 +289,7 @@ const STATES: { group: string; id: string; label: string; render: () => ReactNod
     label: 'Edit Scenario',
     render: () => (
       <EditScenarioDialog
-        scenario={{ id: 'b', portfolio_id: 'demo', name: 'Scenario B', color: 'var(--color-highlight)' }}
+        scenario={{ id: 'b', portfolio_id: GALLERY_PORTFOLIO, name: 'Scenario B', color: 'var(--color-highlight)' }}
         open
         onOpenChange={noop}
         onSave={noop}
@@ -309,9 +323,21 @@ const STATES: { group: string; id: string; label: string; render: () => ReactNod
   },
   {
     group: 'Profile',
-    id: 'delete-account',
-    label: 'Delete Account',
-    render: () => <DeleteAccountDialog open onOpenChange={noop} />,
+    id: 'delete-empty',
+    label: 'Delete Account — empty',
+    render: () => <DeleteAccountDialog open onOpenChange={noop} email={MY_EMAIL} />,
+  },
+  {
+    group: 'Profile',
+    id: 'delete-code',
+    label: 'Delete Account — code entered',
+    render: () => <DeleteAccountDialog open onOpenChange={noop} email={MY_EMAIL} defaultCode="123456" />,
+  },
+  {
+    group: 'Profile',
+    id: 'delete-ready',
+    label: 'Delete Account — ready',
+    render: () => <DeleteAccountDialog open onOpenChange={noop} email={MY_EMAIL} defaultCode="123456" defaultAcknowledged />,
   },
 
   {

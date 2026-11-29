@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { defaultFolderId } from '@/lib/folders'
+import { useDocumentUploads } from '@/hooks/use-document-uploads'
 import type { ChartPeriod } from '@/lib/periods'
 import {
   addDebtRepayment,
@@ -9,6 +9,7 @@ import {
   deleteDebtDocument,
   deleteDebtNote,
   deleteDebtRule,
+  exportDebts,
   getDebtChart,
   getDebtsOverview,
   listDebtDocuments,
@@ -16,7 +17,7 @@ import {
   listDebtNotes,
   listDebtRules,
   listDebts,
-  refileDebtFolder,
+  moveDebt,
   saveDebtNote,
   saveDebtRule,
   toggleDebtRule,
@@ -76,21 +77,21 @@ export const useDeleteDebt = (portfolioId: string) => {
   })
 }
 
-/** How many debts each folder holds (by folder id); the demo's default folder lists them all. */
-export const useDebtFolderCounts = (portfolioId: string) => {
-  const { data: debts = [] } = useQuery(debtsQuery(portfolioId, null))
-  const counts: Record<string, number> = { [defaultFolderId('debt')]: debts.length }
-  for (const d of debts) if (d.folder_id) counts[d.folder_id] = (counts[d.folder_id] ?? 0) + 1
-  return counts
-}
-
-/** A deleted folder's debts go to another folder (demo only; see refileDebtFolder). */
-export const useRefileDebtFolder = (portfolioId: string) => {
+/** Files a debt in another folder; refetches every debt query (lists, counts, totals). */
+export const useMoveDebt = (portfolioId: string) => {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ from, to }: { from: string; to: string }) => refileDebtFolder(portfolioId, from, to),
+    mutationFn: ({ id, folderId }: { id: string; folderId: string }) => moveDebt(portfolioId, id, folderId),
     onSuccess: () => qc.invalidateQueries({ queryKey: debtKeys.all(portfolioId) }),
   })
+}
+
+/** How many debts each folder holds (by folder id). */
+export const useDebtFolderCounts = (portfolioId: string) => {
+  const { data: debts = [] } = useQuery(debtsQuery(portfolioId, null))
+  const counts: Record<string, number> = {}
+  for (const d of debts) if (d.folder_id) counts[d.folder_id] = (counts[d.folder_id] ?? 0) + 1
+  return counts
 }
 
 // ─── Detail panel ─────────────────────────────────────────────────────────────
@@ -155,7 +156,10 @@ export const useDebtNoteMutations = (portfolioId: string, debtId: string) => {
 export const useDebtDocumentMutations = (portfolioId: string, debtId: string) => {
   const onSuccess = useInvalidateDebts(portfolioId)
   return {
-    upload: useMutation({ mutationFn: (file: File) => uploadDebtDocument(portfolioId, debtId, file), onSuccess }),
+    ...useDocumentUploads((file, onProgress, signal) => uploadDebtDocument(portfolioId, debtId, file, onProgress, signal), onSuccess),
     remove: useMutation({ mutationFn: (docId: string) => deleteDebtDocument(portfolioId, debtId, docId), onSuccess }),
   }
 }
+
+/** Downloads the portfolio's debts as a CSV file. */
+export const useExportDebts = (portfolioId: string) => useMutation({ mutationFn: () => exportDebts(portfolioId) })

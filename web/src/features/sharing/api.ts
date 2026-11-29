@@ -1,16 +1,15 @@
 import { mockDelay } from '@/lib/mock'
-import { MOCK_MEMBERS } from './mock-data'
 import type { AccessRole, Member, MemberInput, SectionKey } from './types'
 
 // TODO: mocked until the sharing endpoints exist — GET/POST /portfolios/:id/members, PATCH …/:memberId,
-// POST …/:memberId/resend, DELETE …/:memberId. In memory per portfolio; the demo portfolio starts with MOCK_MEMBERS.
+// POST …/:memberId/resend, DELETE …/:memberId. In memory per portfolio, starting empty.
 const DELAY = 500
 const later = mockDelay(DELAY)
 const fail = (message: string) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error(message)), DELAY))
 
 const store = new Map<string, Member[]>()
 const membersOf = (portfolioId: string) => {
-  if (!store.has(portfolioId)) store.set(portfolioId, portfolioId === 'demo' ? MOCK_MEMBERS.map((m) => ({ ...m })) : [])
+  if (!store.has(portfolioId)) store.set(portfolioId, [])
   return store.get(portfolioId)!
 }
 const taken = (list: Member[], email: string, except?: string) =>

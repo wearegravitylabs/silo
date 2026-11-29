@@ -13,6 +13,9 @@ const DEFAULT_FORMATS: ExportFormat[] = [
   { value: 'csv', label: 'CSV' },
 ]
 
+/** What the API exports assets and debts as. */
+export const CSV_ONLY: ExportFormat[] = [{ value: 'csv', label: 'CSV' }]
+
 /** "Export …" modal: choose a file format, then Export (reports the format and closes) or Close. */
 export function ExportDialog({
   title,

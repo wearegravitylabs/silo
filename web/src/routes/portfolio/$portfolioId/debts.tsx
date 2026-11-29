@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { ExportDialog } from '@/components/export-dialog'
+import { getErrorMessage } from '@/lib/api-client'
+import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
+import { MoveFolderDialog } from '@/components/move-folder-dialog'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AddDebtSheet,
@@ -14,10 +16,12 @@ import {
   useDebtFolderCounts,
   useDebts,
   useDeleteDebt,
-  useRefileDebtFolder,
+  useMoveDebt,
   type Debt,
+  useExportDebts,
 } from '@/features/debts'
 import { FolderFormDialog, foldersQuery, FolderTabs, useFolderMutations, useFolders } from '@/features/folders'
+import { folderColor } from '@/lib/folders'
 import { useAskSiloAi } from '@/features/silo-ai'
 import { portfoliosQuery, usePortfolio } from '@/features/portfolios'
 import { DebtsSkeleton } from './-components/debts-skeleton'
@@ -73,16 +77,20 @@ function DebtsPage() {
   const portfolio = usePortfolio(portfolioId)
   const folders = useFolders(portfolioId, 'debt')
   const counts = useDebtFolderCounts(portfolioId)
-  const refile = useRefileDebtFolder(portfolioId)
   const remove = useDeleteDebt(portfolioId)
+  const move = useMoveDebt(portfolioId)
   const { create: createFolder } = useFolderMutations(portfolioId, 'debt')
   const ask = useAskSiloAi()
   const [exporting, setExporting] = useState(false)
+  const exportFile = useExportDebts(portfolioId)
   // The opened debt outlives `open` so the panel can animate closed; `n` gives each opening a fresh panel.
   const [panel, setPanel] = useState<{ id: string; addingRule: boolean; open: boolean; n: number } | null>(null)
   const openPanel = (id: string, addingRule: boolean) => setPanel((p) => ({ id, addingRule, open: true, n: (p?.n ?? 0) + 1 }))
-  // Kept while the dialog closes.
+  // Kept while the dialogs close. `picked`: a folder made from the Move dialog's Add Folder, preselected there.
   const [deleting, setDeleting] = useState<{ debt: Debt; open: boolean } | null>(null)
+  const [moving, setMoving] = useState<{ debt: Debt; open: boolean; picked?: string } | null>(null)
+  const [addingFolder, setAddingFolder] = useState(false)
+  const coloredFolders = folders.map((f, i) => ({ ...f, color: folderColor(f, i) }))
 
   const folderId = (folders.find((f) => f.id === search.folder) ?? folders[0])?.id ?? null
   const { data: debts = [], isPending, isPlaceholderData } = useDebts(portfolioId, folderId)
@@ -96,6 +104,31 @@ function DebtsPage() {
     createFolder.mutate(values, {
       onSuccess: (folder) => {
         setFolder(folder.id)
+        toast.success('Folder has been created successfully!')
+      },
+      onError: () => toast.error('Couldn’t create the folder. Try again.'),
+    })
+
+  // The moved debt leaves this folder's list, so its panel closes with it.
+  const moveDebt = (to: string) =>
+    moving &&
+    move.mutate(
+      { id: moving.debt.id, folderId: to },
+      {
+        onSuccess: () => {
+          setMoving((m) => m && { ...m, open: false })
+          setPanel((p) => (p && p.id === moving.debt.id ? { ...p, open: false } : p))
+          toast.success('Debt has been moved to a different folder successfully!')
+        },
+        onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t move this debt. Try again.')),
+      },
+    )
+
+  const addFolder = (values: { name: string; color: string }) =>
+    createFolder.mutate(values, {
+      onSuccess: (folder) => {
+        setAddingFolder(false)
+        setMoving((m) => m && { ...m, picked: folder.id })
         toast.success('Folder has been created successfully!')
       },
       onError: () => toast.error('Couldn’t create the folder. Try again.'),
@@ -128,7 +161,6 @@ function DebtsPage() {
         folderType="debt"
         onOrganize={() => ask('Organize my debts into folders')}
         counts={counts}
-        onDeleted={(from, to) => to && refile.mutate({ from, to })}
       />
       {/* Keyed by folder so filters, search and selection start fresh in each folder. */}
       <DebtTable
@@ -139,6 +171,7 @@ function DebtsPage() {
         noneMessage={folderId ? undefined : { title: 'No Folders Yet', body: 'Create a folder, then add your debts to it' }}
         onView={(debt) => openPanel(debt.id, false)}
         onAddRule={(debt) => openPanel(debt.id, true)}
+        onMove={(debt) => setMoving({ debt, open: true })}
         onDelete={(debt) => setDeleting({ debt, open: true })}
       />
       {panel && opened && (
@@ -150,6 +183,7 @@ function DebtsPage() {
           open={panel.open}
           onOpenChange={(open) => setPanel((p) => p && { ...p, open })}
           addingRule={panel.addingRule}
+          onMove={() => setMoving({ debt: opened, open: true })}
           onDelete={() => setDeleting({ debt: opened, open: true })}
         />
       )}
@@ -160,6 +194,21 @@ function DebtsPage() {
         pending={remove.isPending}
         onConfirm={confirmDelete}
       />
+      <MoveFolderDialog
+        itemId={moving?.debt.id ?? null}
+        noun="Debt"
+        currentId={moving?.debt.folder_id ?? null}
+        selectedId={moving?.picked}
+        folders={coloredFolders}
+        counts={counts}
+        open={!!moving?.open}
+        onOpenChange={(open) => setMoving((m) => m && { ...m, open })}
+        pending={move.isPending}
+        onMove={moveDebt}
+        onAddFolder={() => setAddingFolder(true)}
+      />
+      {/* Add Folder from the Move dialog opens over it */}
+      <FolderFormDialog open={addingFolder} onOpenChange={setAddingFolder} onSave={addFolder} saving={createFolder.isPending} />
       <FolderFormDialog
         hint="Debts are kept in folders. Create one for this debt first."
         open={!!search.create && !folderId}
@@ -175,8 +224,18 @@ function DebtsPage() {
         onOpenChange={setCreating}
         onAdded={() => toast.success('Debt has been added successfully!')}
       />
-      {/* TODO: generate the file once there's an export endpoint; UI only for now. */}
-      <ExportDialog title="Export Debt" open={exporting} onOpenChange={setExporting} />
+      <ExportDialog
+        title="Export Debt"
+        formats={CSV_ONLY}
+        open={exporting}
+        onOpenChange={setExporting}
+        onExport={() =>
+          exportFile.mutate(undefined, {
+            onSuccess: () => toast.success('Your debts have been downloaded'),
+            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your debts. Try again.')),
+          })
+        }
+      />
     </DebtsShell>
   )
 }

@@ -25,7 +25,7 @@ export const PARTNER_FEATURES: { key: SectionKey; label: string }[] = [
   { key: 'projections', label: 'Projections' },
 ]
 
-/** The demo portfolio's people besides its owner: one who joined, one still invited. */
+/** Sample people (one who joined, one still invited), for the dev gallery's sharing dialogs. */
 export const MOCK_MEMBERS: Member[] = [
   {
     id: 'taiwo',

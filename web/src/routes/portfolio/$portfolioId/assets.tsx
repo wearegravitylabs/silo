@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { ExportDialog } from '@/components/export-dialog'
+import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
+import { MoveFolderDialog } from '@/components/move-folder-dialog'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AssetPanel,
@@ -12,19 +13,20 @@ import {
   AssetTable,
   CreateAssetSheet,
   DeleteAssetDialog,
-  MoveAssetDialog,
   useAsset,
   useAssetFolderCounts,
   useAssetMutations,
   useAssets,
   useAssetsOverview,
   type AssetItem,
+  useExportAssets,
 } from '@/features/assets'
 import { useMe } from '@/features/account'
 import { FolderFormDialog, foldersQuery, FolderTabs, useFolderMutations, useFolders } from '@/features/folders'
 import { usePortfolio } from '@/features/portfolios'
 import { useAskSiloAi } from '@/features/silo-ai'
-import { defaultFolderId, folderColor } from '@/lib/folders'
+import { getErrorMessage } from '@/lib/api-client'
+import { folderColor } from '@/lib/folders'
 import { AssetsSkeleton } from './-components/assets-skeleton'
 
 interface AssetsSearch {
@@ -33,8 +35,6 @@ interface AssetsSearch {
   /** Open the Create Asset sheet (e.g. from the dashboard's quick actions); with no folder yet, Create Folder first */
   create?: boolean
 }
-
-const DEFAULT_FOLDER = defaultFolderId('asset')
 
 export const Route = createFileRoute('/portfolio/$portfolioId/assets')({
   validateSearch: (search: Record<string, unknown>): AssetsSearch => ({
@@ -75,11 +75,12 @@ function AssetsPage() {
   const folders = useFolders(portfolioId, 'asset')
   const { currency, total } = useAssetsOverview(portfolioId)
   const { data: me } = useMe()
-  const { move, remove, refile } = useAssetMutations(portfolioId)
+  const { move, remove } = useAssetMutations(portfolioId)
   const { create: createFolder } = useFolderMutations(portfolioId, 'asset')
   const counts = useAssetFolderCounts(portfolioId)
   const ask = useAskSiloAi()
   const [exporting, setExporting] = useState(false)
+  const exportFile = useExportAssets(portfolioId)
   // Kept while the dialogs close. `picked`: a folder made from the Move dialog's Add Folder, preselected there.
   const [deleting, setDeleting] = useState<{ asset: AssetItem; open: boolean } | null>(null)
   const [moving, setMoving] = useState<{ asset: AssetItem; open: boolean; picked?: string } | null>(null)
@@ -151,7 +152,6 @@ function AssetsPage() {
         folderType="asset"
         onOrganize={() => ask('Organize my assets into folders')}
         counts={counts}
-        onDeleted={(from, to) => refile.mutate({ from, to })}
       >
         <AssetsOverview folderName={folder?.name ?? 'Assets'} assets={assets} currency={currency} loading={isPending} />
       </FolderTabs>
@@ -173,7 +173,7 @@ function AssetsPage() {
           key={panel.n}
           asset={viewed}
           portfolioId={portfolioId}
-          folder={coloredFolders.find((f) => f.id === (viewed.folder_id ?? DEFAULT_FOLDER))}
+          folder={coloredFolders.find((f) => f.id === viewed.folder_id)}
           owner={{ name: me ? `${me.first_name} ${me.last_name}`.trim() : 'You', avatar_url: me?.avatar_url ?? null }}
           portfolioTotal={total}
           open={panel.open}
@@ -189,9 +189,10 @@ function AssetsPage() {
         pending={remove.isPending}
         onConfirm={confirmDelete}
       />
-      <MoveAssetDialog
-        assetId={moving?.asset.id ?? null}
-        currentId={moving?.asset.folder_id ?? DEFAULT_FOLDER}
+      <MoveFolderDialog
+        itemId={moving?.asset.id ?? null}
+        noun="Asset"
+        currentId={moving?.asset.folder_id ?? null}
         selectedId={moving?.picked}
         folders={coloredFolders}
         counts={counts}
@@ -218,8 +219,18 @@ function AssetsPage() {
         onOpenChange={setCreating}
         onCreated={() => toast.success('Asset has been created successfully!')}
       />
-      {/* TODO: generate the file once there's an export endpoint; UI only for now. */}
-      <ExportDialog title="Export Asset" open={exporting} onOpenChange={setExporting} />
+      <ExportDialog
+        title="Export Asset"
+        formats={CSV_ONLY}
+        open={exporting}
+        onOpenChange={setExporting}
+        onExport={() =>
+          exportFile.mutate(undefined, {
+            onSuccess: () => toast.success('Your assets have been downloaded'),
+            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your assets. Try again.')),
+          })
+        }
+      />
     </AssetsShell>
   )
 }

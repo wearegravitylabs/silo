@@ -10,7 +10,8 @@ export {
   useDebts,
   useDebtsOverview,
   useDeleteDebt,
-  useRefileDebtFolder,
+  useExportDebts,
+  useMoveDebt,
 } from './queries'
 export type { Debt, DebtsOverview } from './types'
 export { DebtIconDisc } from './components/debt-icon-disc'

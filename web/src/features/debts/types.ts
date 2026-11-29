@@ -32,7 +32,7 @@ export interface Debt {
   change_pct_1m: number | null
   /** Flagged for the user's attention (e.g. overdue, high interest). Not in the API yet. */
   needs_attention: boolean
-  /** Icon id chosen when adding (see DEBT_ICON_OPTIONS); null = the type's icon. Not in the API yet (could live in metadata). */
+  /** Icon id chosen when adding (see DEBT_ICON_OPTIONS); null, or one the app doesn't know, shows the type's icon */
   icon?: string | null
 }
 
@@ -71,6 +71,10 @@ export interface DebtHistoryEntry {
   balance: number
   /** Balance before it; null for the initial entry */
   previous: number | null
+  /** The move from `previous`, as the API works it out */
+  change?: number | null
+  /** What the balances are in, when not the debt's own currency (the API's history is in the portfolio's) */
+  currency?: string
   created_at: string
 }
 

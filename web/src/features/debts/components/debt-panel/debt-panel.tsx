@@ -28,6 +28,7 @@ export function DebtPanel({
   onOpenChange,
   initialTab = 'history',
   addingRule = false,
+  onMove,
   onDelete,
 }: {
   debt: Debt
@@ -37,6 +38,8 @@ export function DebtPanel({
   onOpenChange: (open: boolean) => void
   initialTab?: DebtPanelTab
   addingRule?: boolean
+  /** Menu → Move Folders */
+  onMove?: () => void
   /** Menu → Delete Debt */
   onDelete?: () => void
 }) {
@@ -53,10 +56,16 @@ export function DebtPanel({
       title={debt.name}
       disc={<DebtIconDisc debt={debt} />}
       menu={
-        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-          <Trash2Icon className="size-4" />
-          Delete Debt
-        </DropdownMenuItem>
+        <>
+          <DropdownMenuItem onSelect={onMove} disabled={!onMove}>
+            <FolderIcon className="size-4" />
+            Move Folders
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+            <Trash2Icon className="size-4" />
+            Delete Debt
+          </DropdownMenuItem>
+        </>
       }
       properties={
         <PropertyList>

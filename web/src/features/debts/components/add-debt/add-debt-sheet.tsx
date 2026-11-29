@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SheetContent } from '@/components/ui/sheet'
 import { getErrorMessage } from '@/lib/api-client'
-import { isDemoPortfolio } from '@/lib/demo'
 import { useCreateDebt } from '../../queries'
 import { AddDebtForm } from './add-debt-form'
 import { DebtSummary } from './debt-summary'
@@ -57,7 +56,7 @@ function AddDebtBody({
   return (
     <>
       <TwoPane
-        form={<AddDebtForm form={form} pickIcon={isDemoPortfolio(portfolioId)} />}
+        form={<AddDebtForm form={form} />}
         summary={
           <DebtSummary
             form={form}

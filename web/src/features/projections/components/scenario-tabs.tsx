@@ -20,6 +20,7 @@ export function ScenarioTabs({
   onEdit,
   onDelete,
   deleting,
+  onAdd,
 }: {
   scenarios: Scenario[]
   /** Formatted value per scenario id */
@@ -29,6 +30,8 @@ export function ScenarioTabs({
   onEdit: (id: string, patch: { name: string; color: string }) => void
   onDelete: (id: string, done: () => void) => void
   deleting?: boolean
+  /** ⊕: create a scenario */
+  onAdd?: () => void
 }) {
   const [editing, setEditing] = useState<Scenario | null>(null)
   const [confirming, setConfirming] = useState<Scenario | null>(null)
@@ -76,10 +79,10 @@ export function ScenarioTabs({
           )
         })}
       </div>
-      {/* TODO: Create New Scenario isn't designed yet. */}
       <button
         type="button"
         aria-label="New scenario"
+        onClick={onAdd}
         className="mb-3 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40"
       >
         <svg viewBox="0 0 14 14" fill="none" aria-hidden className="size-3.5">

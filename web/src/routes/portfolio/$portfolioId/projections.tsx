@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
+import { Callout } from '@/components/callout'
 import { ExportDialog } from '@/components/export-dialog'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ASSET_TYPE_LABELS, ASSET_TYPES, AssetIconDisc, useAssets } from '@/features/assets'
 import { DEBT_TYPE_LABELS, DebtIconDisc, useDebts } from '@/features/debts'
@@ -8,6 +11,7 @@ import { portfoliosQuery, usePortfolio } from '@/features/portfolios'
 import {
   AddRuleSheet,
   DEFAULT_HORIZON,
+  EditScenarioDialog,
   newRule,
   ProjectionChart,
   projectionMoney,
@@ -16,14 +20,18 @@ import {
   projectionsQuery,
   ruleOptions,
   RulesTable,
+  SCENARIO_SWATCHES,
   ScenarioTabs,
   TimestampGrid,
+  useCreateScenario,
   useProjectionCharts,
   useProjectionMilestones,
   useProjectionMutations,
   useProjections,
   type ProjectionMetric,
+  type Scenario,
 } from '@/features/projections'
+import { getErrorMessage } from '@/lib/api-client'
 
 interface ProjectionsSearch {
   /** Time Stamp cards instead of the chart */
@@ -67,6 +75,8 @@ function ProjectionsPage() {
   const { base_currency: currency } = usePortfolio(portfolioId)
   const state = useProjections(portfolioId, currency)
   const { toggle, addRule, updateRule, removeRule, updateScenario, removeScenario, seenIntro } = useProjectionMutations(portfolioId)
+  const createScenario = useCreateScenario(portfolioId)
+  const [creating, setCreating] = useState(false)
   // Blanks that name an asset or a debt pick from the portfolio's own.
   const { data: assets = [] } = useAssets(portfolioId, null)
   const { data: debts = [] } = useDebts(portfolioId, null)
@@ -99,17 +109,17 @@ function ProjectionsPage() {
   const horizon = search.to ?? THIS_YEAR + DEFAULT_HORIZON
   const active = state.scenarios.find((s) => s.id === search.scenario) ?? state.scenarios[0]
 
-  // The API's projection of each scenario to the horizon, shown as it comes. TODO: "Net Worth + Cash" (the API has
-  // no cash figure yet, so both metrics show net worth).
+  // The API's projection of each scenario to the horizon, valued as the metric asks, shown as it comes.
   const charts = useProjectionCharts(
     portfolioId,
     state.scenarios.map((s) => s.id),
     horizon - THIS_YEAR,
+    metric,
   )
-  const pointsOf = Object.fromEntries(state.scenarios.map((s, k) => [s.id, charts[k]?.data]))
+  const chartOf = Object.fromEntries(state.scenarios.map((s, k) => [s.id, charts[k]?.data]))
   const activeChart = charts[state.scenarios.indexOf(active)]
-  const activePoints = pointsOf[active.id]
-  const milestones = useProjectionMilestones(portfolioId, active.id, search.view === 'timestamp')
+  const activePoints = chartOf[active.id]?.points
+  const milestones = useProjectionMilestones(portfolioId, active.id, metric, search.view === 'timestamp')
   const visible = state.scenarios.filter((s) => (shown ?? state.scenarios.map((x) => x.id)).includes(s.id))
 
   return (
@@ -118,7 +128,7 @@ function ProjectionsPage() {
       <div className="flex min-h-full flex-col">
         <ProjectionsHeader
           value={activePoints?.at(-1)?.value ?? null}
-          start={activePoints?.[0]?.value ?? null}
+          change={chartOf[active.id]?.change ?? null}
           currency={currency}
           horizon={horizon}
           onHorizonChange={(to) => setSearch({ to })}
@@ -126,18 +136,34 @@ function ProjectionsPage() {
           onViewChange={(view) => setSearch({ view: view === 'timestamp' ? 'timestamp' : undefined })}
         />
 
+        {chartOf[active.id]?.warnings.includes('date_of_birth_missing') && (
+          <div className="px-4 pt-4 md:px-10">
+            <Callout
+              variant="notice"
+              title="Add your date of birth"
+              action={
+                <Button size="xs" variant="secondary" asChild>
+                  <Link to="/settings/profile">Add it</Link>
+                </Button>
+              }
+            >
+              A rule here stops at an age, but without your date of birth it runs to the end of the projection.
+            </Callout>
+          </div>
+        )}
+
         <div className="px-4 pt-4.5 md:px-10">
           {search.view === 'timestamp' ? (
             milestones.data || milestones.isError ? (
               // A failed load leaves the cards with dashes.
-              <TimestampGrid start={milestones.data?.start} at={milestones.data?.at} currency={currency} />
+              <TimestampGrid at={milestones.data?.at} currency={currency} />
             ) : (
               <Skeleton className="h-77.5 rounded-2xl" />
             )
           ) : activePoints || activeChart?.isError ? (
             // A scenario whose projection didn't load has no line, just its outline and a dash.
             <ProjectionChart
-              series={(visible.length ? visible : [active]).map((s) => ({ scenario: s, points: pointsOf[s.id] ?? [] }))}
+              series={(visible.length ? visible : [active]).map((s) => ({ scenario: s, points: chartOf[s.id]?.points ?? [] }))}
               scenarios={state.scenarios}
               visible={visible.map((s) => s.id)}
               onVisibleChange={setShown}
@@ -154,15 +180,26 @@ function ProjectionsPage() {
           scenarios={state.scenarios}
           values={Object.fromEntries(
             state.scenarios.map((s) => {
-              const last = pointsOf[s.id]?.at(-1)
+              const last = chartOf[s.id]?.points.at(-1)
               return [s.id, last ? projectionMoney(last.value, currency, 0) : '—']
             }),
           )}
           activeId={active.id}
           onSelect={(scenario) => setSearch({ scenario })}
           onEdit={(id, patch) => updateScenario.mutate({ id, ...patch })}
-          onDelete={(id, done) => removeScenario.mutate(id, { onSuccess: done })}
+          onDelete={(id, done) => {
+            // Select the scenario beside it (before, or after for the first) rather than jumping back to the first.
+            const i = state.scenarios.findIndex((s) => s.id === id)
+            const next = (state.scenarios[i - 1] ?? state.scenarios[i + 1])?.id
+            removeScenario.mutate(id, {
+              onSuccess: () => {
+                if (id === active.id && next) setSearch({ scenario: next })
+                done()
+              },
+            })
+          }}
           deleting={removeScenario.isPending}
+          onAdd={() => setCreating(true)}
         />
 
         <RulesTable
@@ -185,7 +222,27 @@ function ProjectionsPage() {
           options={options}
         />
 
-        <ProjectionsIntro open={!state.intro_seen} onOpenChange={(open) => !open && seenIntro.mutate()} />
+        <ProjectionsIntro
+          open={!state.intro_seen}
+          onOpenChange={(open) => !open && seenIntro.mutate()}
+          onCreateScenario={() => setCreating(true)}
+        />
+        <EditScenarioDialog
+          initial={nextScenario(state.scenarios)}
+          open={creating}
+          onOpenChange={setCreating}
+          saving={createScenario.isPending}
+          onSave={(values) =>
+            createScenario.mutate(values, {
+              onSuccess: (scenario) => {
+                setCreating(false)
+                setSearch({ scenario: scenario.id })
+                toast.success('Scenario has been created successfully!')
+              },
+              onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t create the scenario. Try again.')),
+            })
+          }
+        />
         {/* TODO: generate the file once there's an export endpoint; UI only for now. */}
         <ExportDialog title="Export Projection" formats={EXPORT_FORMATS} open={exporting} onOpenChange={setExporting} />
       </div>
@@ -220,4 +277,15 @@ function ProjectionsSkeleton() {
       </div>
     </div>
   )
+}
+
+/** A new scenario's suggested name ("Scenario C" after A and B) and the first colour not yet used. */
+function nextScenario(scenarios: Scenario[]) {
+  const names = new Set(scenarios.map((s) => s.name.toLowerCase()))
+  const label = (n: number) => `Scenario ${n < 26 ? String.fromCharCode(65 + n) : n + 1}`
+  let n = scenarios.length
+  while (names.has(label(n).toLowerCase())) n++
+  // The API's Scenario A is primary-dark, which reads as the primary swatch.
+  const used = new Set(scenarios.map((s) => s.color.replace('--color-primary-dark', '--color-primary')))
+  return { name: label(n), color: SCENARIO_SWATCHES.find((c) => !used.has(c)) ?? SCENARIO_SWATCHES[0] }
 }

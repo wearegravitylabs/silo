@@ -119,7 +119,8 @@ function PortfolioSwitcher({ portfolioId, collapsed }: { portfolioId: string; co
       <DropdownMenuTrigger
         aria-label={`Portfolio: ${portfolio.name}`}
         className={cn(
-          'flex min-w-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+          // No outline or ring: focus (also when the menu closes and hands it back) shows as a soft fill instead.
+          '-mx-1.5 flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 transition-colors outline-none hover:bg-accent focus-visible:bg-accent data-[state=open]:bg-accent',
           collapsed && 'mx-auto',
         )}
       >
@@ -153,10 +154,11 @@ function PortfolioSwitcher({ portfolioId, collapsed }: { portfolioId: string; co
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator className="mx-0" />
-        {/* Placeholder until portfolio settings exist */}
-        <DropdownMenuItem className="gap-2.5">
-          <SettingsIcon className="size-4" />
-          Portfolio settings
+        <DropdownMenuItem asChild className="gap-2.5">
+          <Link to="/settings/portfolios/$portfolioId" params={{ portfolioId }}>
+            <SettingsIcon className="size-4" />
+            Portfolio settings
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="gap-2.5">
           <Link to="/login" onClick={signOut}>

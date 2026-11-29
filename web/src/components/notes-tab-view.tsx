@@ -99,6 +99,8 @@ export function NotesTabView({
         open={dialog.open}
         onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
         saving={saving}
+        // Tags on this item's other notes, most used first.
+        tagSuggestions={usedTags(notes)}
         onSave={(values) => onSave({ noteId: dialog.note?.id, ...values }, saved)}
       />
       <ConfirmDialog
@@ -120,4 +122,14 @@ export function NotesTabView({
       </ConfirmDialog>
     </div>
   )
+}
+
+/** Every tag on the notes, most used first (one spelling per tag, ignoring case). */
+function usedTags(notes: PanelNote[] | undefined) {
+  const counts = new Map<string, { tag: string; count: number }>()
+  for (const tag of notes?.flatMap((n) => n.tags) ?? []) {
+    const key = tag.toLowerCase()
+    counts.set(key, { tag: counts.get(key)?.tag ?? tag, count: (counts.get(key)?.count ?? 0) + 1 })
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count).map((t) => t.tag)
 }

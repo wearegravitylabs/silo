@@ -48,10 +48,26 @@ export function clearSession() {
   writeRefreshToken(null)
 }
 
-/** Ends the session on this device and drops every cached query. The API has no logout endpoint. */
-export function signOut() {
+/** Ends the session on this device and drops every cached query. */
+function endSession() {
   clearSession()
   queryClient.clear()
+}
+
+/**
+ * Signs out: the API revokes this device's refresh token, then the session ends here. The call isn't waited on (it
+ * outlives a navigation to /login), and signing out here doesn't depend on it.
+ */
+export function signOut() {
+  const refreshToken = readRefreshToken()
+  if (refreshToken)
+    fetch(`${API_BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      keepalive: true,
+    }).catch(() => {})
+  endSession()
 }
 
 /** Called when the session can't be refreshed any more, e.g. to send the user to /login. */
@@ -59,8 +75,9 @@ export function onSessionExpired(listener: () => void) {
   expiredListener = listener
 }
 
+/** The session can't be refreshed any more: it ends here only (there's no valid token left to revoke). */
 export function expireSession() {
-  signOut()
+  endSession()
   expiredListener?.()
 }
 

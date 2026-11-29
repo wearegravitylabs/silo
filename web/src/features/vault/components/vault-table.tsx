@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { DownloadIcon, Trash2Icon } from 'lucide-react'
+import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, TableSearch, SelectCell, useTableView, type DataColumn } from '@/components/data-table'
 import { FileTypeIcon } from '@/components/file-type-icon'
 import { DotsIcon } from '@/components/icons'
 import { MultiFilterMenu } from '@/components/multi-filter-menu'
+import { ProgressLine } from '@/components/progress-line'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -14,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { PendingUpload } from '@/hooks/use-document-uploads'
 import { downloadUrl } from '@/lib/download'
 import { formatFileSizeShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -35,8 +38,23 @@ const SORT_VALUE: Record<SortKey, (d: VaultDocument) => string> = {
   type: (d) => documentType(d.file_name),
 }
 
-/** The vault's documents: type filter, search, sort, pagination; each row downloads or deletes (after confirming). */
-export function VaultTable({ portfolioId, documents, loading }: { portfolioId: string; documents: VaultDocument[]; loading?: boolean }) {
+/**
+ * The vault's documents: type filter, search, sort, pagination; each row downloads or deletes (after confirming).
+ * Files still uploading sit on top with their progress (trash cancels).
+ */
+export function VaultTable({
+  portfolioId,
+  documents,
+  loading,
+  uploads = [],
+  onCancelUpload,
+}: {
+  portfolioId: string
+  documents: VaultDocument[]
+  loading?: boolean
+  uploads?: PendingUpload[]
+  onCancelUpload?: (uploadId: string) => void
+}) {
   const [types, setTypes] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<VaultDocument | null>(null)
@@ -50,7 +68,7 @@ export function VaultTable({ portfolioId, documents, loading }: { portfolioId: s
   const typeOptions = [...new Set(documents.map((d) => documentType(d.file_name)))].sort().map((t) => ({ value: t, label: t }))
 
   const none = documents.length === 0
-  const empty = !loading && view.rows.length === 0
+  const empty = !loading && view.rows.length === 0 && uploads.length === 0
 
   return (
     <>
@@ -74,6 +92,9 @@ export function VaultTable({ portfolioId, documents, loading }: { portfolioId: s
         toolbarEnd={<TableSearch value={search} onChange={view.firstPage(setSearch)} label="Search documents" />}
         toolbarStart={<MultiFilterMenu label="Document Type" options={typeOptions} values={types} onChange={view.firstPage(setTypes)} />}
       >
+        {uploads.map((up) => (
+          <UploadRow key={up.id} upload={up} onCancel={onCancelUpload && (() => onCancelUpload(up.id))} />
+        ))}
         {view.rows.map((doc) => (
           <DocumentRow
             key={doc.id}
@@ -136,7 +157,7 @@ function DocumentRow({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-50">
-            <DropdownMenuItem onSelect={async () => downloadUrl(await getVaultDocumentUrl(doc), doc.file_name)}>
+            <DropdownMenuItem onSelect={() => download(doc)}>
               <DownloadIcon className="size-4" />
               Download Document
             </DropdownMenuItem>
@@ -147,6 +168,48 @@ function DocumentRow({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      </td>
+    </tr>
+  )
+}
+
+async function download(doc: VaultDocument) {
+  try {
+    await downloadUrl(await getVaultDocumentUrl(doc), doc.file_name)
+    toast.success('Document has started downloading')
+  } catch {
+    toast.error('Something went wrong. Please try again.')
+  }
+}
+
+/** A file still uploading: glyph, name, size and %, a progress bar, and trash to cancel. */
+function UploadRow({ upload, onCancel }: { upload: PendingUpload; onCancel?: () => void }) {
+  return (
+    <tr className="h-18">
+      <td />
+      <td>
+        <div className="flex min-w-0 items-center gap-2">
+          <FileTypeIcon fileName={upload.file_name} />
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <span className="truncate font-medium text-foreground">{documentTitle(upload.file_name)}</span>
+            <span className="text-xs leading-4 text-muted-foreground">
+              {formatFileSizeShort(upload.file_size, { spaced: true })} · {Math.round(upload.progress * 100)}%
+            </span>
+            <ProgressLine
+              value={upload.progress}
+              label={`Uploading ${upload.file_name}`}
+              className="h-1 max-w-60 rounded-full [&>div]:rounded-full"
+            />
+          </div>
+        </div>
+      </td>
+      <td className="hidden text-foreground md:table-cell">{documentType(upload.file_name)}</td>
+      <td className="pr-3 text-right md:pr-4">
+        {onCancel && (
+          <Button variant="ghost" size="icon-xs" aria-label={`Cancel uploading ${upload.file_name}`} onClick={onCancel}>
+            <Trash2Icon className="size-4" />
+          </Button>
+        )}
       </td>
     </tr>
   )

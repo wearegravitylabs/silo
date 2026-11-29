@@ -74,7 +74,8 @@ export const DEBT_ICONS: Record<string, typeof HouseIcon> = {
 
 /** Which icon a debt shows: its chosen icon, else its type's. Look the component up in DEBT_ICONS. */
 export const debtIconId = (debt: { debt_type: DebtType; icon?: string | null }) => {
-  const id = debt.icon ?? DEBT_TYPE_DEFAULT_ICON[debt.debt_type]
+  // An icon another app saved (the API keeps any text) shows as the type's.
+  const id = debt.icon && debt.icon in DEBT_ICONS ? debt.icon : DEBT_TYPE_DEFAULT_ICON[debt.debt_type]
   return id && id in DEBT_ICONS ? id : 'fallback'
 }
 

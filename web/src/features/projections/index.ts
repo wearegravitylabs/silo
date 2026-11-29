@@ -8,7 +8,14 @@ export { SlotDialog } from './components/slot-dialog'
 export { ScenarioTabs } from './components/scenario-tabs'
 export { TimestampGrid } from './components/timestamp-grid'
 export { newRule } from './api'
-export { DEFAULT_HORIZON, projectionMoney, ruleOptions, TIMESTAMPS, type RuleOption } from './constants'
+export { DEFAULT_HORIZON, projectionMoney, ruleOptions, SCENARIO_SWATCHES, TIMESTAMPS, type RuleOption } from './constants'
 export { slotsOf } from './templates'
-export { projectionsQuery, useProjectionCharts, useProjectionMilestones, useProjectionMutations, useProjections } from './queries'
+export {
+  projectionsQuery,
+  useCreateScenario,
+  useProjectionCharts,
+  useProjectionMilestones,
+  useProjectionMutations,
+  useProjections,
+} from './queries'
 export type { ProjectionMetric, ProjectionView, Scenario } from './types'

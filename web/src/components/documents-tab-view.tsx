@@ -9,6 +9,7 @@ import { ProgressLine } from '@/components/progress-line'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toastDone } from '@/components/ui/sonner'
+import type { PendingUpload } from '@/hooks/use-document-uploads'
 import { formatFileSizeShort } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -18,24 +19,15 @@ export interface PanelDocument {
   file_size: number
 }
 
-/** A file still uploading: its share done so far (0–1). */
-export interface PendingUpload {
-  id: string
-  file_name: string
-  file_size: number
-  progress: number
-}
-
 /**
  * Documents tab of a detail panel (asset, debt): the files (⋯ download, or delete after a confirm) and any uploads in
  * progress (with a bar; trash cancels), with toasts. Upload with the button or by dropping files on the tab. The
- * caller owns the data.
+ * caller owns the data (uploads: `useDocumentUploads`, which also checks the size limit).
  */
 export function DocumentsTabView({
   documents,
   loading,
   uploads = [],
-  uploading,
   onUpload,
   onDownload,
   onDelete,
@@ -45,8 +37,6 @@ export function DocumentsTabView({
   documents: PanelDocument[] | undefined
   loading: boolean
   uploads?: PendingUpload[]
-  /** Spinner on the button (when uploads aren't listed) */
-  uploading?: boolean
   onUpload: (file: File) => void
   /** Starts the download; reject to show the error toast */
   onDownload: (doc: PanelDocument) => Promise<void>
@@ -156,7 +146,7 @@ export function DocumentsTabView({
       </TabBody>
 
       <TabCta floating>
-        <Button onClick={() => fileInput.current?.click()} loading={uploading} loadingText="Uploading…">
+        <Button onClick={() => fileInput.current?.click()}>
           <UploadIcon className="size-3.5" aria-hidden />
           Upload Document
         </Button>

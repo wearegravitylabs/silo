@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useDocumentUploads } from '@/hooks/use-document-uploads'
 import {
   changeVaultPassword,
   createVaultPassword,
@@ -43,7 +44,7 @@ export const useVaultDocumentMutations = (portfolioId: string) => {
   const qc = useQueryClient()
   const refetch = () => qc.invalidateQueries({ queryKey: vaultKeys.documents(portfolioId) })
   return {
-    upload: useMutation({ mutationFn: (file: File) => uploadVaultDocument(portfolioId, file), onSuccess: refetch }),
+    ...useDocumentUploads((file, onProgress, signal) => uploadVaultDocument(portfolioId, file, onProgress, signal), refetch),
     remove: useMutation({ mutationFn: (docId: string) => deleteVaultDocument(portfolioId, docId), onSuccess: refetch }),
   }
 }
