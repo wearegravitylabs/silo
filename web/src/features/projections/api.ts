@@ -184,6 +184,12 @@ const ruleOf = (ruleId: string) => {
 }
 const rulePath = (portfolioId: string, ruleId: string) => `${rulesPath(portfolioId, ruleOf(ruleId).scenario_id)}/${ruleId}`
 
+/** A new scenario; the API brings the portfolio's Auto-Pilot rules into it. */
+export const createScenario = async (portfolioId: string, values: { name: string; color: string }): Promise<Scenario> => {
+  const created = await api<ApiScenario>(scenariosPath(portfolioId), { method: 'POST', body: values })
+  return toScenario(created, 0)
+}
+
 const fetchScenarios = async (portfolioId: string) => (await api<ApiScenario[] | null>(scenariosPath(portfolioId))) ?? []
 
 /** Whether the user has closed the projections intro: kept in their settings, so every device knows. */

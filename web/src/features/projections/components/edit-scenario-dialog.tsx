@@ -9,43 +9,62 @@ import { HEX_RE, resolveColor } from '@/lib/colors'
 import { SCENARIO_SWATCHES } from '../constants'
 import type { Scenario } from '../types'
 
-/** Rename a scenario and pick its colour (a swatch, or any hex). Save Changes waits for a valid change. */
+type ScenarioValues = { name: string; color: string }
+
+/**
+ * Name a scenario and pick its colour (a swatch, or any hex). With `scenario` it edits that one (Save Changes waits for
+ * a change); without, it creates one, starting from `initial` (Create Scenario). `saving` spins the button.
+ */
 export function EditScenarioDialog({
   scenario,
+  initial,
   open,
   onOpenChange,
   onSave,
+  saving,
 }: {
-  scenario: Scenario
+  scenario?: Scenario | null
+  /** A new scenario's starting name and colour */
+  initial?: ScenarioValues
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSave: (patch: { name: string; color: string }) => void
+  onSave: (values: ScenarioValues) => void
+  saving?: boolean
 }) {
+  const creating = !scenario
+  const start = scenario ? { name: scenario.name, color: scenario.color } : (initial ?? { name: '', color: SCENARIO_SWATCHES[0] })
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle className="font-sans">Edit Scenario</DialogTitle>
+          <DialogTitle className="font-sans">{creating ? 'New Scenario' : 'Edit Scenario'}</DialogTitle>
         </DialogHeader>
         {/* Keyed so each opening starts from the scenario's current name and colour */}
-        {open && <EditForm key={scenario.id} scenario={scenario} onSave={onSave} />}
+        {open && <EditForm key={scenario?.id ?? 'new'} start={start} creating={creating} onSave={onSave} saving={saving} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function EditForm({ scenario, onSave }: { scenario: Scenario; onSave: (patch: { name: string; color: string }) => void }) {
-  const {
-    values,
-    change,
-    dirty: changed,
-  } = useFormDraft({ name: scenario.name, color: scenario.color }, { normalize: (v) => ({ ...v, name: v.name.trim() }) })
+function EditForm({
+  start,
+  creating,
+  onSave,
+  saving,
+}: {
+  start: ScenarioValues
+  creating: boolean
+  onSave: (values: ScenarioValues) => void
+  saving?: boolean
+}) {
+  const { values, change, dirty } = useFormDraft(start, { normalize: (v) => ({ ...v, name: v.name.trim() }) })
   const { name, color } = values
   const setName = (value: string) => change('name', value)
   const setColor = (value: string) => change('color', value)
   const nameId = useId()
 
   const valid = name.trim() !== '' && HEX_RE.test(resolveColor(color))
+  const ready = valid && (creating || dirty)
 
   // A typed hex matching a swatch selects that swatch; any other complete hex becomes a custom colour.
   const typeHex = (hex: string) => setColor(SCENARIO_SWATCHES.find((s) => resolveColor(s).toUpperCase() === hex) ?? hex)
@@ -55,7 +74,7 @@ function EditForm({ scenario, onSave }: { scenario: Scenario; onSave: (patch: { 
       className="contents"
       onSubmit={(e) => {
         e.preventDefault()
-        if (valid && changed) onSave({ name: name.trim(), color })
+        if (ready) onSave({ name: name.trim(), color })
       }}
     >
       <DialogBody className="flex flex-col gap-6 pt-5">
@@ -71,7 +90,7 @@ function EditForm({ scenario, onSave }: { scenario: Scenario; onSave: (patch: { 
           <label htmlFor={nameId} className="font-medium">
             Name
           </label>
-          <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+          <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus={creating} />
         </div>
       </DialogBody>
       <DialogFooter>
@@ -80,8 +99,8 @@ function EditForm({ scenario, onSave }: { scenario: Scenario; onSave: (patch: { 
             Close
           </Button>
         </DialogClose>
-        <Button type="submit" size="xs" disabled={!valid || !changed}>
-          Save Changes
+        <Button type="submit" size="xs" disabled={!ready} loading={saving} loadingText="Creating…">
+          {creating ? 'Create Scenario' : 'Save Changes'}
         </Button>
       </DialogFooter>
     </form>

@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQueries, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { edits, getProjectionChart, getProjectionMilestones, getProjections, saves } from './api'
+import { createScenario, edits, getProjectionChart, getProjectionMilestones, getProjections, saves } from './api'
 import type { ProjectionMetric, ProjectionState } from './types'
 
 export const projectionKeys = {
@@ -61,6 +61,15 @@ const useEdit = <V>(
       // Reload the rest (the projections, and a real portfolio's saved state): the API works them out again.
       qc.invalidateQueries({ queryKey: key })
     },
+  })
+}
+
+/** Adds a scenario, then reloads scenarios and rules (it starts with the portfolio's Auto-Pilot rules). */
+export const useCreateScenario = (portfolioId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (values: { name: string; color: string }) => createScenario(portfolioId, values),
+    onSuccess: () => qc.invalidateQueries({ queryKey: projectionKeys.all(portfolioId) }),
   })
 }
 

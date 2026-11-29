@@ -46,6 +46,8 @@ export function ProjectionChart({
   const { height: headHeight } = useSize(headRef)
   const [active, setActive] = useState<number | null>(null)
 
+  // A scenario whose projection hasn't loaded yet (e.g. one just added) has no points: it gets no curve until it has.
+  const drawn = series.filter((s) => s.points.length > 1)
   const months = Math.max(0, ...series.map((s) => s.points.length - 1))
   const values = series.flatMap((s) => s.points.map((p) => p.value))
   const min = Math.min(...values)
@@ -98,7 +100,7 @@ export function ProjectionChart({
         {width > 0 && height > 0 && months > 0 && (
           <svg width={width} height={height} className="block" role="img" aria-label="Projected value per scenario">
             {/* Fills first, highest curve first so each lower one covers it (opaque tints, as in the design), then the lines */}
-            {[...series]
+            {[...drawn]
               .sort((a, b) => (b.points.at(-1)?.value ?? 0) - (a.points.at(-1)?.value ?? 0))
               .map(({ scenario, points }) => (
                 <path
@@ -109,7 +111,7 @@ export function ProjectionChart({
                 />
               ))}
             {i != null && <line x1={x(i)} x2={x(i)} y1={top - 8} y2={height} className="stroke-line" shapeRendering="crispEdges" />}
-            {[...series].reverse().map(({ scenario, points }) => (
+            {[...drawn].reverse().map(({ scenario, points }) => (
               <g key={scenario.id} style={{ color: scenario.color }}>
                 <path
                   d={smoothPath(points.map((p, k) => [x(k), y(p.value)]))}
@@ -126,19 +128,19 @@ export function ProjectionChart({
           </svg>
         )}
 
-        {i != null && series[0]?.points[i] && (
+        {i != null && drawn[0]?.points[i] && (
           <div
             className="pointer-events-none absolute z-10 flex min-w-36 flex-col gap-1 rounded-lg bg-ink px-2.5 py-1.5 whitespace-nowrap shadow-dropdown"
             style={{ left: Math.min(Math.max(x(i), TIP_HALF), width - TIP_HALF), top, transform: 'translateX(-50%)' }}
           >
-            <span className="text-[0.6875rem] leading-4 text-white/60">{formatPointDate(series[0].points[i].date)}</span>
+            <span className="text-[0.6875rem] leading-4 text-white/60">{formatPointDate(drawn[0].points[i].date)}</span>
             {series.map(({ scenario, points }) => (
               <span key={scenario.id} className="flex items-center justify-between gap-3 text-xs leading-5 text-white">
                 <span className="flex items-center gap-1.5 text-white/80">
                   <span className="size-1.5 rounded-full" style={{ background: scenario.color }} />
                   {scenario.name}
                 </span>
-                <span className="font-semibold">{projectionMoney(points[i].value, currency, 0)}</span>
+                <span className="font-semibold">{points[i] ? projectionMoney(points[i].value, currency, 0) : '—'}</span>
               </span>
             ))}
           </div>

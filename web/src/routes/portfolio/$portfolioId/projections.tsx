@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { toast } from 'sonner'
 import { Callout } from '@/components/callout'
 import { ExportDialog } from '@/components/export-dialog'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { portfoliosQuery, usePortfolio } from '@/features/portfolios'
 import {
   AddRuleSheet,
   DEFAULT_HORIZON,
+  EditScenarioDialog,
   newRule,
   ProjectionChart,
   projectionMoney,
@@ -18,14 +20,18 @@ import {
   projectionsQuery,
   ruleOptions,
   RulesTable,
+  SCENARIO_SWATCHES,
   ScenarioTabs,
   TimestampGrid,
+  useCreateScenario,
   useProjectionCharts,
   useProjectionMilestones,
   useProjectionMutations,
   useProjections,
   type ProjectionMetric,
+  type Scenario,
 } from '@/features/projections'
+import { getErrorMessage } from '@/lib/api-client'
 
 interface ProjectionsSearch {
   /** Time Stamp cards instead of the chart */
@@ -69,6 +75,8 @@ function ProjectionsPage() {
   const { base_currency: currency } = usePortfolio(portfolioId)
   const state = useProjections(portfolioId, currency)
   const { toggle, addRule, updateRule, removeRule, updateScenario, removeScenario, seenIntro } = useProjectionMutations(portfolioId)
+  const createScenario = useCreateScenario(portfolioId)
+  const [creating, setCreating] = useState(false)
   // Blanks that name an asset or a debt pick from the portfolio's own.
   const { data: assets = [] } = useAssets(portfolioId, null)
   const { data: debts = [] } = useDebts(portfolioId, null)
@@ -181,6 +189,7 @@ function ProjectionsPage() {
           onEdit={(id, patch) => updateScenario.mutate({ id, ...patch })}
           onDelete={(id, done) => removeScenario.mutate(id, { onSuccess: done })}
           deleting={removeScenario.isPending}
+          onAdd={() => setCreating(true)}
         />
 
         <RulesTable
@@ -203,7 +212,27 @@ function ProjectionsPage() {
           options={options}
         />
 
-        <ProjectionsIntro open={!state.intro_seen} onOpenChange={(open) => !open && seenIntro.mutate()} />
+        <ProjectionsIntro
+          open={!state.intro_seen}
+          onOpenChange={(open) => !open && seenIntro.mutate()}
+          onCreateScenario={() => setCreating(true)}
+        />
+        <EditScenarioDialog
+          initial={nextScenario(state.scenarios)}
+          open={creating}
+          onOpenChange={setCreating}
+          saving={createScenario.isPending}
+          onSave={(values) =>
+            createScenario.mutate(values, {
+              onSuccess: (scenario) => {
+                setCreating(false)
+                setSearch({ scenario: scenario.id })
+                toast.success('Scenario has been created successfully!')
+              },
+              onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t create the scenario. Try again.')),
+            })
+          }
+        />
         {/* TODO: generate the file once there's an export endpoint; UI only for now. */}
         <ExportDialog title="Export Projection" formats={EXPORT_FORMATS} open={exporting} onOpenChange={setExporting} />
       </div>
@@ -238,4 +267,15 @@ function ProjectionsSkeleton() {
       </div>
     </div>
   )
+}
+
+/** A new scenario's suggested name ("Scenario C" after A and B) and the first colour not yet used. */
+function nextScenario(scenarios: Scenario[]) {
+  const names = new Set(scenarios.map((s) => s.name.toLowerCase()))
+  const label = (n: number) => `Scenario ${n < 26 ? String.fromCharCode(65 + n) : n + 1}`
+  let n = scenarios.length
+  while (names.has(label(n).toLowerCase())) n++
+  // The API's Scenario A is primary-dark, which reads as the primary swatch.
+  const used = new Set(scenarios.map((s) => s.color.replace('--color-primary-dark', '--color-primary')))
+  return { name: label(n), color: SCENARIO_SWATCHES.find((c) => !used.has(c)) ?? SCENARIO_SWATCHES[0] }
 }
