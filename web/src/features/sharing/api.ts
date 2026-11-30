@@ -37,6 +37,23 @@ const membersPath = (portfolioId: string) => `/portfolios/${portfolioId}/members
 export const listMembers = async (portfolioId: string) =>
   ((await api<ApiMember[] | null>(membersPath(portfolioId))) ?? []).map(toMember).filter((m) => m.role !== 'owner')
 
+/** What the signed-in user can do in a portfolio: their role and the sections they can open (an owner, all). */
+export interface MyAccess {
+  role: Member['role']
+  sections: SectionKey[]
+}
+
+const ALL: SectionKey[] = ['dashboard', 'insights', 'assets', 'debts', 'vault', 'projections']
+
+/** Read from the portfolio's member list, which every member can see. */
+export const getMyAccess = async (portfolioId: string, userId: string): Promise<MyAccess> => {
+  const mine = ((await api<ApiMember[] | null>(membersPath(portfolioId))) ?? []).find((m) => m.user_id === userId)
+  // Not listed (shouldn't happen for a portfolio you can open): leave it to the API to refuse what you can't see.
+  if (!mine || mine.role === 'owner') return { role: mine ? 'owner' : 'partner', sections: ALL }
+  const member = toMember(mine)
+  return { role: member.role, sections: member.sections }
+}
+
 /** Invites someone (an email goes to them; they also see it in the app). Answers the updated list's new member. */
 export const inviteMember = async (portfolioId: string, input: MemberInput): Promise<Member> => {
   await api(membersPath(portfolioId), {
