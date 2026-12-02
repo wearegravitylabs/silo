@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigation2Icon } from 'lucide-react'
 import { TabBody, TabCta, TabEmpty, TabListSkeleton } from '@/components/panel-layout'
 import { RuleCard } from '@/components/rule-card'
+import { useReadOnly } from '@/components/read-only'
 import { useRuleConfirm } from '@/components/rule-confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { formatDay, formatMoney } from '@/lib/format'
@@ -11,11 +12,15 @@ import type { AssetItem, AssetRule } from '../../types'
 import { countsUnits } from './amount-fields'
 import { RuleDialog } from './rule-dialog'
 
-/** Auto-Pilot tab: the asset's recurring adds and removals (⋯ pause or resume, edit, delete — each confirmed) and Add Rule. */
+/**
+ * Auto-Pilot tab: the asset's recurring adds and removals (⋯ pause or resume, edit, delete — each confirmed) and Add Rule.
+ * A viewer only sees the rules.
+ */
 export function AutopilotTab({ asset, portfolioId }: { asset: AssetItem; portfolioId: string }) {
   // The rule outlives `open` so the dialog keeps its title while it closes.
   const [dialog, setDialog] = useState<{ open: boolean; rule: AssetRule | null }>({ open: false, rule: null })
   const { data: rules, isPending } = useAssetRules(portfolioId, asset.id)
+  const readOnly = useReadOnly()
   const { toggle, remove } = useAssetRuleMutations(portfolioId)
   const confirm = useRuleConfirm<AssetRule>({
     toggle: (rule, done) => toggle.mutate(rule.id, { onSuccess: done }),
@@ -41,21 +46,25 @@ export function AutopilotTab({ asset, portfolioId }: { asset: AssetItem; portfol
                 key={rule.id}
                 rule={rule}
                 asset={asset}
-                onToggle={() => confirm.ask(rule, rule.is_active ? 'pause' : 'resume')}
-                onEdit={() => setDialog({ open: true, rule })}
-                onDelete={() => confirm.ask(rule, 'delete')}
+                {...(!readOnly && {
+                  onToggle: () => confirm.ask(rule, rule.is_active ? 'pause' : 'resume'),
+                  onEdit: () => setDialog({ open: true, rule }),
+                  onDelete: () => confirm.ask(rule, 'delete'),
+                })}
               />
             ))}
           </div>
         )}
       </TabBody>
 
-      <TabCta floating>
-        <Button onClick={() => setDialog({ open: true, rule: null })}>
-          <Navigation2Icon className="size-3.5 -rotate-90" aria-hidden />
-          Add Rule
-        </Button>
-      </TabCta>
+      {!readOnly && (
+        <TabCta floating>
+          <Button onClick={() => setDialog({ open: true, rule: null })}>
+            <Navigation2Icon className="size-3.5 -rotate-90" aria-hidden />
+            Add Rule
+          </Button>
+        </TabCta>
+      )}
 
       <RuleDialog
         asset={asset}
@@ -79,9 +88,9 @@ function AssetRuleCard({
 }: {
   rule: AssetRule
   asset: AssetItem
-  onToggle: () => void
-  onEdit: () => void
-  onDelete: () => void
+  onToggle?: () => void
+  onEdit?: () => void
+  onDelete?: () => void
 }) {
   const add = rule.action === 'add'
   const next = nextRun(rule)

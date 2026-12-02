@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
 import { MoveFolderDialog } from '@/components/move-folder-dialog'
+import { useReadOnly } from '@/components/read-only'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AssetPanel,
@@ -79,6 +80,8 @@ function AssetsPage() {
   const { create: createFolder } = useFolderMutations(portfolioId, 'asset')
   const counts = useAssetFolderCounts(portfolioId)
   const ask = useAskSiloAi()
+  // A viewer can't create, move or delete (the components leave those out), nor organize folders.
+  const readOnly = useReadOnly()
   const [exporting, setExporting] = useState(false)
   const exportFile = useExportAssets(portfolioId)
   // Kept while the dialogs close. `picked`: a folder made from the Move dialog's Add Folder, preselected there.
@@ -96,6 +99,8 @@ function AssetsPage() {
   const setSearch = (patch: Partial<AssetsSearch>) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true })
   const setFolder = (id: string) => setSearch({ folder: id })
   const setCreating = (create: boolean) => setSearch({ create: create || undefined })
+  // ?create (e.g. from the dashboard) does nothing for a viewer.
+  const creating = !!search.create && !readOnly
 
   const moveAsset = (to: string) =>
     moving &&
@@ -150,7 +155,7 @@ function AssetsPage() {
         onSelect={setFolder}
         portfolioId={portfolioId}
         folderType="asset"
-        onOrganize={() => ask('Organize my assets into folders')}
+        onOrganize={readOnly ? undefined : () => ask('Organize my assets into folders')}
         counts={counts}
       >
         <AssetsOverview folderName={folder?.name ?? 'Assets'} assets={assets} currency={currency} loading={isPending} />
@@ -206,7 +211,7 @@ function AssetsPage() {
       <FolderFormDialog open={addingFolder} onOpenChange={setAddingFolder} onSave={addFolder} saving={createFolder.isPending} />
       <FolderFormDialog
         hint="Assets are kept in folders. Create one for this asset first."
-        open={!!search.create && !folderId}
+        open={creating && !folderId}
         onOpenChange={setCreating}
         onSave={addFirstFolder}
         saving={createFolder.isPending}
@@ -215,7 +220,7 @@ function AssetsPage() {
         portfolioId={portfolioId}
         folderId={folderId}
         defaultCurrency={portfolio.base_currency}
-        open={!!search.create && !!folderId}
+        open={creating && !!folderId}
         onOpenChange={setCreating}
         onCreated={() => toast.success('Asset has been created successfully!')}
       />

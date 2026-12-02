@@ -4,6 +4,7 @@ import { CurrencyFlag } from '@/components/currency-flag'
 import { DetailPanel } from '@/components/detail-panel'
 import { FolderGlyph } from '@/components/folder-glyph'
 import { Property, PropertyList } from '@/components/panel-layout'
+import { useReadOnly } from '@/components/read-only'
 import { Avatar } from '@/components/ui/avatar'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -23,7 +24,8 @@ export type AssetPanelTab = 'history' | 'autopilot' | 'reporting' | 'note' | 'do
 
 /**
  * Right-hand detail panel for one asset: properties (type, ticker, currency, value, allocation, ownership, folder —
- * ticker and allocation for ticker assets only), then History, Auto-Pilot, Reporting, Note and Documents. Render with key={asset.id} so the tab resets per asset.
+ * ticker and allocation for ticker assets only), then History, Auto-Pilot, Reporting, Note and Documents. Render with
+ * key={asset.id} so the tab resets per asset. A viewer gets no ⋮ menu, and the tabs leave out their editing controls.
  */
 export function AssetPanel({
   asset,
@@ -50,6 +52,7 @@ export function AssetPanel({
   onDelete?: () => void
 }) {
   const [tab, setTab] = useState<AssetPanelTab>('history')
+  const readOnly = useReadOnly()
   const { data: rules } = useAssetRules(portfolioId, asset.id)
   const { data: notes } = useAssetNotes(portfolioId, asset.id)
   const { data: documents } = useAssetDocuments(portfolioId, asset.id)
@@ -65,16 +68,18 @@ export function AssetPanel({
       title={asset.name}
       disc={<AssetIconDisc asset={asset} />}
       menu={
-        <>
-          <DropdownMenuItem onSelect={onMove} disabled={!onMove}>
-            <FolderIcon className="size-4" />
-            Move Folders
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={!onDelete}>
-            <Trash2Icon className="size-4" />
-            Delete Asset
-          </DropdownMenuItem>
-        </>
+        !readOnly && (
+          <>
+            <DropdownMenuItem onSelect={onMove} disabled={!onMove}>
+              <FolderIcon className="size-4" />
+              Move Folders
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={onDelete} disabled={!onDelete}>
+              <Trash2Icon className="size-4" />
+              Delete Asset
+            </DropdownMenuItem>
+          </>
+        )
       }
       properties={
         <PropertyList>

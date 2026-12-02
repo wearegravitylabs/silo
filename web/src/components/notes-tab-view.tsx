@@ -6,6 +6,7 @@ import { EntryAction, EntryCard } from '@/components/entry-card'
 import { PlusCircleIcon } from '@/components/icons'
 import { NoteDialog, type NoteValues } from '@/components/note-dialog'
 import { TabBody, TabCta, TabEmpty, TabListSkeleton } from '@/components/panel-layout'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { toastDone } from '@/components/ui/sonner'
 import { formatDate } from '@/lib/format'
@@ -17,7 +18,8 @@ export interface PanelNote extends NoteValues {
 
 /**
  * Note tab of a detail panel (asset, debt): the notes (edit, delete after a confirm) and Add Note, with toasts. The
- * caller owns the data; `onSave` gets the note id when editing; both handlers call `done` once saved.
+ * caller owns the data; `onSave` gets the note id when editing; both handlers call `done` once saved. A viewer only
+ * reads them.
  */
 export function NotesTabView({
   notes,
@@ -36,6 +38,7 @@ export function NotesTabView({
   onDelete: (noteId: string, done: () => void) => void
 }) {
   const [dialog, setDialog] = useState<{ open: boolean; note: PanelNote | null }>({ open: false, note: null })
+  const readOnly = useReadOnly()
   // Kept while the confirm closes.
   const [deleting, setDeleting] = useState<{ id: string; open: boolean } | null>(null)
   const saved = () => {
@@ -49,7 +52,11 @@ export function NotesTabView({
         {loading ? (
           <TabListSkeleton rows={2} className="h-28" />
         ) : !notes?.length ? (
-          <TabEmpty title="No Note Yet" body="Once you add a note, it will appear here" bodyClassName="max-w-64" />
+          <TabEmpty
+            title="No Note Yet"
+            body={readOnly ? 'Once a note is added, it will appear here' : 'Once you add a note, it will appear here'}
+            bodyClassName="max-w-64"
+          />
         ) : (
           <div className="flex flex-col gap-2.5">
             {notes.map((note) => (
@@ -57,14 +64,16 @@ export function NotesTabView({
                 key={note.id}
                 label={`Added ${formatDate(note.created_at)}`}
                 actions={
-                  <>
-                    <EntryAction label="Edit note" onClick={() => setDialog({ open: true, note })}>
-                      <PencilIcon className="size-3.5" />
-                    </EntryAction>
-                    <EntryAction label="Delete note" tone="danger" onClick={() => setDeleting({ id: note.id, open: true })}>
-                      <Trash2Icon className="size-3.5" />
-                    </EntryAction>
-                  </>
+                  !readOnly && (
+                    <>
+                      <EntryAction label="Edit note" onClick={() => setDialog({ open: true, note })}>
+                        <PencilIcon className="size-3.5" />
+                      </EntryAction>
+                      <EntryAction label="Delete note" tone="danger" onClick={() => setDeleting({ id: note.id, open: true })}>
+                        <Trash2Icon className="size-3.5" />
+                      </EntryAction>
+                    </>
+                  )
                 }
               >
                 {note.title && <span className="font-medium text-foreground">{note.title}</span>}
@@ -87,12 +96,14 @@ export function NotesTabView({
         )}
       </TabBody>
 
-      <TabCta floating>
-        <Button onClick={() => setDialog({ open: true, note: null })}>
-          <PlusCircleIcon className="text-white" />
-          Add Note
-        </Button>
-      </TabCta>
+      {!readOnly && (
+        <TabCta floating>
+          <Button onClick={() => setDialog({ open: true, note: null })}>
+            <PlusCircleIcon className="text-white" />
+            Add Note
+          </Button>
+        </TabCta>
+      )}
 
       <NoteDialog
         note={dialog.note}

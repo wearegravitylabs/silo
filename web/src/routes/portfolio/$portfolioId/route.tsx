@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, notFound, Outlet, redirect } from '@tanstack/react-router'
 import { ConnectionBanner } from '@/components/connection-banner'
+import { ReadOnly } from '@/components/read-only'
 import { meQuery, useMe } from '@/features/account'
 import { portfoliosQuery } from '@/features/portfolios'
 import { myAccessQuery, type SectionKey } from '@/features/sharing'
@@ -49,20 +50,24 @@ function PortfolioLayout() {
   const { data: me } = useMe()
   const { data: access } = useQuery({ ...myAccessQuery(portfolioId, me?.id ?? ''), enabled: !!me })
   const pages = pagesFor(access?.sections)
+  // Viewers can look but not change anything; pages leave out their editing controls.
+  const readOnly = access?.role === 'viewer'
 
   return (
-    <div className="flex min-h-dvh bg-surface">
-      <Sidebar portfolioId={portfolioId} pages={pages} />
-      <MainPanel>
-        <Topbar portfolioId={portfolioId} />
-        <ConnectionBanner className="pb-3" />
-        <div className="flex min-h-0 flex-1">
-          <div className="relative flex min-w-0 flex-1 flex-col">
-            <Outlet />
+    <ReadOnly value={readOnly}>
+      <div className="flex min-h-dvh bg-surface">
+        <Sidebar portfolioId={portfolioId} pages={pages} />
+        <MainPanel>
+          <Topbar portfolioId={portfolioId} />
+          <ConnectionBanner className="pb-3" />
+          <div className="flex min-h-0 flex-1">
+            <div className="relative flex min-w-0 flex-1 flex-col">
+              <Outlet />
+            </div>
+            <SiloAiPanel firstName={me?.first_name} />
           </div>
-          <SiloAiPanel firstName={me?.first_name} />
-        </div>
-      </MainPanel>
-    </div>
+        </MainPanel>
+      </div>
+    </ReadOnly>
   )
 }

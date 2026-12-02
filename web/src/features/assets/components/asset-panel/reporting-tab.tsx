@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { parseNumber } from '@/components/number-input'
 import { TabBody } from '@/components/panel-layout'
 import { PercentInput } from '@/components/percent-input'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { getErrorMessage } from '@/lib/api-client'
@@ -18,15 +19,17 @@ const CLASSES: Array<{ value: Investability; label: string; description: string 
 
 /**
  * Reporting tab: whether the asset counts as investable (saved on pick; fixed by the API for most asset types) and
- * the share of it you own (saved with Save or Enter; the value scales with it).
+ * the share of it you own (saved with Save or Enter; the value scales with it). A viewer sees both, unchangeable.
  */
 export function ReportingTab({ asset, portfolioId }: { asset: AssetItem; portfolioId: string }) {
   const update = useUpdateAsset(portfolioId, asset.id)
+  const readOnly = useReadOnly()
   const [share, setShare] = useState(asset.ownership_pct.toFixed(2))
   const pct = parseNumber(share)
   const invalid = pct === null || pct <= 0 || pct > 100
-  const changed = !invalid && pct !== asset.ownership_pct
-  const locked = !asset.investability_editable
+  const changed = !readOnly && !invalid && pct !== asset.ownership_pct
+  const fixedByType = !asset.investability_editable
+  const locked = readOnly || fixedByType
   const typeLabel = ASSET_TYPE_LABELS[asset.asset_type] ?? 'asset'
 
   const pickClass = (investability: Investability) =>
@@ -78,14 +81,22 @@ export function ReportingTab({ asset, portfolioId }: { asset: AssetItem; portfol
             )
           })}
         </RadioGroup>
-        {locked && <p className="text-xs leading-4 text-muted-foreground">Set by the asset type ({typeLabel})</p>}
+        {fixedByType && <p className="text-xs leading-4 text-muted-foreground">Set by the asset type ({typeLabel})</p>}
       </section>
 
       <section className="flex flex-col gap-4">
         <Heading title="Ownership Percentage" body="This is how much of the asset you own" />
         <form onSubmit={saveShare} className="flex flex-col gap-1.5">
           <div className="flex items-start gap-2">
-            <PercentInput id="ownership-pct" value={share} onChange={setShare} invalid={invalid} placeholder="100.00" className="flex-1" />
+            <PercentInput
+              id="ownership-pct"
+              value={share}
+              onChange={setShare}
+              invalid={invalid}
+              placeholder="100.00"
+              disabled={readOnly}
+              className="flex-1"
+            />
             {changed && (
               <Button type="submit" size="md" loading={update.isPending} loadingText="Saving…">
                 Save

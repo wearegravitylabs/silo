@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { FolderGlyph } from '@/components/folder-glyph'
 import { AiSparkleIcon, DotsIcon } from '@/components/icons'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useReadOnly } from '@/components/read-only'
 import { toastDone } from '@/components/ui/sonner'
 import { cn } from '@/lib/utils'
 import { folderColor } from '@/lib/folders'
@@ -21,7 +22,8 @@ const cell = 'flex h-full shrink-0 items-center border-r border-border'
  * Folder card: a grey tab bar (select, drag to reorder, ⋯ to edit or delete, + to create a folder or organize them)
  * over `children` — the selected folder's overview. Each tab shows its folder's colour. Create and Edit open the folder
  * dialog; Delete asks which folder takes its items (its neighbour, to start with), then selects where they went (or the
- * neighbour, for an empty folder). With no folders yet, the bar is a single Create Folder button. The bar scrolls sideways when the tabs don't fit.
+ * neighbour, for an empty folder). With no folders yet, the bar is a single Create Folder button. The bar scrolls
+ * sideways when the tabs don't fit. A viewer can only switch folders.
  */
 export function FolderTabs({
   folders,
@@ -48,6 +50,7 @@ export function FolderTabs({
   children?: ReactNode
 }) {
   const { create, update, remove, reorder } = useFolderMutations(portfolioId, folderType)
+  const readOnly = useReadOnly()
   // The form dialog: create (null folder) or edit; kept while it closes.
   const [form, setForm] = useState<{ folder: Folder | null; open: boolean } | null>(null)
   const [deleting, setDeleting] = useState<{ folder: Folder; open: boolean } | null>(null)
@@ -142,7 +145,7 @@ export function FolderTabs({
             return (
               <div
                 key={folder.id}
-                draggable
+                draggable={!readOnly}
                 onDragStart={() => {
                   setDraggedId(folder.id)
                   setDragOrder(folders)
@@ -156,7 +159,7 @@ export function FolderTabs({
                 className={cn(
                   cell,
                   'relative gap-2.5 pr-4 transition-[opacity,background-color]',
-                  'cursor-grab',
+                  !readOnly && 'cursor-grab',
                   active ? 'bg-background' : 'hover:bg-accent/50',
                   folder.id === draggedId && 'opacity-35',
                 )}
@@ -172,24 +175,26 @@ export function FolderTabs({
                   {folder.name}
                 </button>
 
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    aria-label={`${folder.name} options`}
-                    className="flex size-5 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-expanded:text-foreground"
-                  >
-                    <DotsIcon className="text-current" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-35">
-                    <DropdownMenuItem onSelect={() => setForm({ folder, open: true })}>
-                      <PencilIcon className="size-4" />
-                      Edit Folder
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setDeleting({ folder, open: true })}>
-                      <Trash2Icon className="size-4" />
-                      Delete Folder
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                {!readOnly && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={`${folder.name} options`}
+                      className="flex size-5 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 aria-expanded:text-foreground"
+                    >
+                      <DotsIcon className="text-current" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-35">
+                      <DropdownMenuItem onSelect={() => setForm({ folder, open: true })}>
+                        <PencilIcon className="size-4" />
+                        Edit Folder
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setDeleting({ folder, open: true })}>
+                        <Trash2Icon className="size-4" />
+                        Delete Folder
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
 
                 {active && <span aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 bg-primary-dark" />}
               </div>
@@ -197,7 +202,7 @@ export function FolderTabs({
           })}
         </div>
 
-        {folders.length === 0 ? (
+        {readOnly ? null : folders.length === 0 ? (
           <button
             type="button"
             onClick={() => setForm({ folder: null, open: true })}
