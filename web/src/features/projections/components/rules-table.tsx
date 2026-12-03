@@ -3,6 +3,7 @@ import { CirclePlusIcon, Trash2Icon, UploadIcon } from 'lucide-react'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable, TableSearch, useTableView, type DataColumn } from '@/components/data-table'
 import { DotsIcon } from '@/components/icons'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
@@ -16,7 +17,8 @@ const COLUMNS: DataColumn<SortKey>[] = [{ key: 'rule', label: 'Rule' }]
 
 /**
  * The selected scenario's rules: search, sort, a switch per rule (the header one turns them all on or off), blanks
- * editable in place, ⋯ to delete (after confirming). Export and Add Rule sit at the right of the toolbar.
+ * editable in place, ⋯ to delete (after confirming). Export and Add Rule sit at the right of the toolbar. A viewer
+ * sees the rules as they are: no switches to flip, blanks to fill, Delete or Add Rule.
  */
 export function RulesTable({
   rules,
@@ -39,6 +41,7 @@ export function RulesTable({
 }) {
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
+  const readOnly = useReadOnly()
   const text = (r: ProjectionRule) => ruleText(r, currency, options).toLowerCase()
   const q = search.trim().toLowerCase()
   const view = useTableView(
@@ -61,10 +64,12 @@ export function RulesTable({
               <UploadIcon className="size-3.5 text-muted-foreground" aria-hidden />
               Export
             </Button>
-            <Button size="xs" onClick={onAdd}>
-              <CirclePlusIcon className="size-3.5" aria-hidden />
-              Add Rule
-            </Button>
+            {!readOnly && (
+              <Button size="xs" onClick={onAdd}>
+                <CirclePlusIcon className="size-3.5" aria-hidden />
+                Add Rule
+              </Button>
+            )}
           </div>
         }
         selectHeader={
@@ -76,7 +81,7 @@ export function RulesTable({
                 on,
               )
             }
-            disabled={rules.length === 0}
+            disabled={readOnly || rules.length === 0}
             aria-label="Turn all rules on or off"
           />
         }
@@ -85,7 +90,10 @@ export function RulesTable({
           view.rows.length > 0
             ? null
             : rules.length === 0
-              ? { title: 'No Rule Yet', body: 'Once you create a rule, it will appear here' }
+              ? {
+                  title: 'No Rule Yet',
+                  body: readOnly ? 'Once a rule is added, it will appear here' : 'Once you create a rule, it will appear here',
+                }
               : { title: 'No result found', body: 'We couldn’t find any result based on the search' }
         }
         footer={rules.length > 10}
@@ -97,6 +105,7 @@ export function RulesTable({
             label={ruleText(rule, currency, options)}
             currency={currency}
             options={options}
+            readOnly={readOnly}
             onToggle={(on) => onToggle([rule.id], on)}
             onChange={(values) => onChange(rule.id, values)}
             onDelete={() => setDeleting(rule.id)}
@@ -121,12 +130,13 @@ export function RulesTable({
   )
 }
 
-/** 56px row: switch, the rule as a sentence (its blanks edit in place), ⋯ Delete Rule. Off rules fade. */
+/** 56px row: switch, the rule as a sentence (its blanks edit in place), ⋯ Delete Rule. Off rules fade. `readOnly`: just shown. */
 function RuleRow({
   rule,
   label,
   currency,
   options,
+  readOnly,
   onToggle,
   onChange,
   onDelete,
@@ -135,6 +145,7 @@ function RuleRow({
   label: string
   currency: string
   options: RuleOptions
+  readOnly?: boolean
   onToggle: (on: boolean) => void
   onChange: (values: Record<string, string>) => void
   onDelete: () => void
@@ -144,25 +155,38 @@ function RuleRow({
   return (
     <tr className={cn('h-14 transition-colors', menuOpen && 'bg-surface')}>
       <td className="pl-3 md:pl-4">
-        <Switch checked={rule.enabled} onCheckedChange={onToggle} aria-label={`${label}: ${rule.enabled ? 'on' : 'off'}`} />
+        <Switch
+          checked={rule.enabled}
+          onCheckedChange={onToggle}
+          disabled={readOnly}
+          aria-label={`${label}: ${rule.enabled ? 'on' : 'off'}`}
+        />
       </td>
       <td className={cn('py-3 text-foreground transition-opacity', !rule.enabled && 'opacity-50')}>
-        <RuleSentence template={rule.template} values={rule.values} onChange={onChange} currency={currency} options={options} />
+        <RuleSentence
+          template={rule.template}
+          values={rule.values}
+          onChange={readOnly ? undefined : onChange}
+          currency={currency}
+          options={options}
+        />
       </td>
       <td className="pr-3 text-right md:pr-4">
-        <DropdownMenu onOpenChange={setMenuOpen}>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-xs" aria-label={`${label} options`}>
-              <DotsIcon />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuItem onSelect={onDelete}>
-              <Trash2Icon className="size-4" />
-              Delete Rule
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {!readOnly && (
+          <DropdownMenu onOpenChange={setMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-xs" aria-label={`${label} options`}>
+                <DotsIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem onSelect={onDelete}>
+                <Trash2Icon className="size-4" />
+                Delete Rule
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </td>
     </tr>
   )

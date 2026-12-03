@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Callout } from '@/components/callout'
 import { ExportDialog } from '@/components/export-dialog'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ASSET_TYPE_LABELS, ASSET_TYPES, AssetIconDisc, useAssets } from '@/features/assets'
@@ -66,7 +67,8 @@ export const Route = createFileRoute('/portfolio/$portfolioId/projections')({
 
 /**
  * Projections: the selected scenario's value at the horizon, every scenario as a curve (or six Time Stamp cards),
- * the scenario tabs, and the selected scenario's rules. The intro opens on the first visit.
+ * the scenario tabs, and the selected scenario's rules. The intro opens on the first visit (not for a viewer, who
+ * can't change anything).
  */
 function ProjectionsPage() {
   const { portfolioId } = Route.useParams()
@@ -77,6 +79,7 @@ function ProjectionsPage() {
   const { toggle, addRule, updateRule, removeRule, updateScenario, removeScenario, seenIntro } = useProjectionMutations(portfolioId)
   const createScenario = useCreateScenario(portfolioId)
   const [creating, setCreating] = useState(false)
+  const readOnly = useReadOnly()
   // Blanks that name an asset or a debt pick from the portfolio's own.
   const { data: assets = [] } = useAssets(portfolioId, null)
   const { data: debts = [] } = useDebts(portfolioId, null)
@@ -223,7 +226,7 @@ function ProjectionsPage() {
         />
 
         <ProjectionsIntro
-          open={!state.intro_seen}
+          open={!state.intro_seen && !readOnly}
           onOpenChange={(open) => !open && seenIntro.mutate()}
           onCreateScenario={() => setCreating(true)}
         />
