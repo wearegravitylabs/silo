@@ -3,6 +3,7 @@ import { FolderIcon, Trash2Icon } from 'lucide-react'
 import { CurrencyFlag } from '@/components/currency-flag'
 import { DetailPanel } from '@/components/detail-panel'
 import { Property, PropertyList } from '@/components/panel-layout'
+import { useReadOnly } from '@/components/read-only'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { formatDate, formatMoney } from '@/lib/format'
 import { DEBT_TYPE_LABELS, FREQUENCY_LABELS } from '../../constants'
@@ -19,6 +20,7 @@ export type DebtPanelTab = 'history' | 'autopilot' | 'note' | 'documents'
 /**
  * Right-hand detail panel for one debt: properties, then History, Auto-Pilot, Note and Documents tabs.
  * Render with key={debt.id} so the tab resets per debt. `addingRule` opens on Auto-Pilot with the rule dialog up.
+ * A viewer gets no ⋮ menu, and the tabs leave out their editing controls.
  */
 export function DebtPanel({
   debt,
@@ -48,6 +50,7 @@ export function DebtPanel({
   const { data: notes } = useDebtNotes(portfolioId, debt.id)
   const { data: documents } = useDebtDocuments(portfolioId, debt.id)
   const tabProps = { debt, portfolioId }
+  const readOnly = useReadOnly()
 
   return (
     <DetailPanel
@@ -56,16 +59,18 @@ export function DebtPanel({
       title={debt.name}
       disc={<DebtIconDisc debt={debt} />}
       menu={
-        <>
-          <DropdownMenuItem onSelect={onMove} disabled={!onMove}>
-            <FolderIcon className="size-4" />
-            Move Folders
-          </DropdownMenuItem>
-          <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-            <Trash2Icon className="size-4" />
-            Delete Debt
-          </DropdownMenuItem>
-        </>
+        !readOnly && (
+          <>
+            <DropdownMenuItem onSelect={onMove} disabled={!onMove}>
+              <FolderIcon className="size-4" />
+              Move Folders
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+              <Trash2Icon className="size-4" />
+              Delete Debt
+            </DropdownMenuItem>
+          </>
+        )
       }
       properties={
         <PropertyList>
@@ -99,7 +104,7 @@ export function DebtPanel({
       onTabChange={setTab}
     >
       {tab === 'history' && <HistoryTab {...tabProps} />}
-      {tab === 'autopilot' && <AutopilotTab {...tabProps} adding={addingRule} />}
+      {tab === 'autopilot' && <AutopilotTab {...tabProps} adding={addingRule && !readOnly} />}
       {tab === 'note' && <NotesTab {...tabProps} />}
       {tab === 'documents' && <DocumentsTab {...tabProps} />}
     </DetailPanel>

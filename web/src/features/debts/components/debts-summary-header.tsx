@@ -1,11 +1,12 @@
 import { CirclePlusIcon, UploadIcon } from 'lucide-react'
 import { ChangeText } from '@/components/change-text'
 import { PageHeader } from '@/components/page-header'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { formatMoney } from '@/lib/format'
 import { useDebtsOverview } from '../queries'
 
-/** "Debts" heading: portfolio debt total, its 1M change, Export and Add Debt actions. */
+/** "Debts" heading: portfolio debt total, its 1M change, Export and Add Debt actions (no Add Debt for a viewer). */
 export function DebtsSummaryHeader({
   portfolioId,
   currency,
@@ -18,6 +19,7 @@ export function DebtsSummaryHeader({
   onAddDebt?: () => void
 }) {
   const overview = useDebtsOverview(portfolioId, currency)
+  const readOnly = useReadOnly()
 
   return (
     <PageHeader
@@ -37,10 +39,12 @@ export function DebtsSummaryHeader({
             <UploadIcon className="size-3.5 text-muted-foreground" aria-hidden />
             Export
           </Button>
-          <Button onClick={onAddDebt} className="px-3.5">
-            <CirclePlusIcon className="size-3.5" aria-hidden />
-            Add Debt
-          </Button>
+          {!readOnly && (
+            <Button onClick={onAddDebt} className="px-3.5">
+              <CirclePlusIcon className="size-3.5" aria-hidden />
+              Add Debt
+            </Button>
+          )}
         </>
       }
     />
