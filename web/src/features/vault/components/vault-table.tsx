@@ -7,6 +7,7 @@ import { FileTypeIcon } from '@/components/file-type-icon'
 import { DotsIcon } from '@/components/icons'
 import { MultiFilterMenu } from '@/components/multi-filter-menu'
 import { ProgressLine } from '@/components/progress-line'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -39,7 +40,8 @@ const SORT_VALUE: Record<SortKey, (d: VaultDocument) => string> = {
 }
 
 /**
- * The vault's documents: type filter, search, sort, pagination; each row downloads or deletes (after confirming).
+ * The vault's documents: type filter, search, sort, pagination; each row downloads or deletes (after confirming; a
+ * viewer only downloads).
  * Files still uploading sit on top with their progress (trash cancels).
  */
 export function VaultTable({
@@ -59,6 +61,7 @@ export function VaultTable({
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<VaultDocument | null>(null)
   const { remove } = useVaultDocumentMutations(portfolioId)
+  const readOnly = useReadOnly()
 
   const q = search.trim().toLowerCase()
   const filtered = documents.filter(
@@ -84,7 +87,10 @@ export function VaultTable({
           !empty
             ? null
             : none
-              ? { title: 'No Documents Yet', body: 'Once you upload a document, it will appear here' }
+              ? {
+                  title: 'No Documents Yet',
+                  body: readOnly ? 'Once a document is added, it will appear here' : 'Once you upload a document, it will appear here',
+                }
               : { title: 'No result found', body: 'We couldn’t find any result based on the filter' }
         }
         footer={!loading && !none}
@@ -101,7 +107,7 @@ export function VaultTable({
             doc={doc}
             selected={view.isSelected(doc.id)}
             onSelect={(on) => view.toggle(doc.id, on)}
-            onDelete={() => setDeleting(doc)}
+            onDelete={readOnly ? undefined : () => setDeleting(doc)}
           />
         ))}
       </DataTable>
@@ -121,7 +127,7 @@ export function VaultTable({
   )
 }
 
-/** 72px row: file glyph, title and size, type, ⋯ menu (Download, Delete). Shaded while selected or its menu is open. */
+/** 72px row: file glyph, title and size, type, ⋯ menu (Download, and Delete with a handler). Shaded while selected or its menu is open. */
 function DocumentRow({
   doc,
   selected,
@@ -131,7 +137,7 @@ function DocumentRow({
   doc: VaultDocument
   selected: boolean
   onSelect: (on: boolean) => void
-  onDelete: () => void
+  onDelete?: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const title = documentTitle(doc.file_name)
@@ -161,11 +167,15 @@ function DocumentRow({
               <DownloadIcon className="size-4" />
               Download Document
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onDelete}>
-              <Trash2Icon className="size-4" />
-              Delete Document
-            </DropdownMenuItem>
+            {onDelete && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                  <Trash2Icon className="size-4" />
+                  Delete Document
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </td>
