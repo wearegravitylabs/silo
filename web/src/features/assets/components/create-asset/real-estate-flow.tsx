@@ -16,7 +16,7 @@ import { ValueSummary } from './value-summary'
 const EMPTY = '--'
 
 /**
- * Add Real Estate: a cover image (the first photo until one's picked), the address (Google Places), its estimated
+ * Add Real Estate: a cover image (the first photo until one's picked), the address (typed, or a suggestion), its estimated
  * price and up to 4 photos, beside the Asset Summary. Stacked on phones.
  */
 export function RealEstateFlow({ portfolioId, folderId, onCreated, onClose, onBack }: FlowProps) {
@@ -28,14 +28,14 @@ export function RealEstateFlow({ portfolioId, folderId, onCreated, onClose, onBa
   const { createValued: create } = useAssetMutations(portfolioId)
 
   const price = parseNumber(priceText) ?? 0
-  const canSubmit = address !== '' && price > 0
+  const canSubmit = address.trim() !== '' && price > 0
 
   const submit = () =>
     create.mutate(
       {
         folder_id: folderId,
         asset_type: 'real_estate',
-        name: address,
+        name: address.trim(),
         value: price,
         currency,
         logo_url: image ?? pictures[0] ?? null,
@@ -91,7 +91,7 @@ export function RealEstateFlow({ portfolioId, folderId, onCreated, onClose, onBa
         summary={
           <ValueSummary
             rows={[
-              { label: 'Address', value: address || EMPTY },
+              { label: 'Address', value: address.trim() || EMPTY },
               { label: 'Estimated Price', value: formatMoney(price, currency) },
             ]}
             canSubmit={canSubmit}

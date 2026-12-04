@@ -19,7 +19,8 @@ const CLASSES: Array<{ value: Investability; label: string; description: string 
 
 /**
  * Reporting tab: whether the asset counts as investable (saved on pick; fixed by the API for most asset types) and
- * the share of it you own (saved with Save or Enter; the value scales with it). A viewer sees both, unchangeable.
+ * the share of it you own (Save, enabled once it changes, or Enter; the value scales with it). A viewer sees both,
+ * unchangeable, with no Save.
  */
 export function ReportingTab({ asset, portfolioId }: { asset: AssetItem; portfolioId: string }) {
   const update = useUpdateAsset(portfolioId, asset.id)
@@ -97,8 +98,9 @@ export function ReportingTab({ asset, portfolioId }: { asset: AssetItem; portfol
               disabled={readOnly}
               className="flex-1"
             />
-            {changed && (
-              <Button type="submit" size="md" loading={update.isPending} loadingText="Saving…">
+            {/* Same height and corners as the field; greyed out until the share changes. Viewers get no button. */}
+            {!readOnly && (
+              <Button type="submit" size="lg" disabled={!changed} loading={update.isPending} loadingText="Saving…">
                 Save
               </Button>
             )}
