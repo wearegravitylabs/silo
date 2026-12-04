@@ -32,6 +32,8 @@ interface Props {
   onOpenChange: (open: boolean) => void
   /** After the asset is saved (e.g. to show a toast). The sheet closes itself. */
   onCreated?: (asset: AssetItem) => void
+  /** Open straight on this asset type's flow (e.g. "Add Crypto" from quick actions); Back still leads to the type list */
+  defaultType?: string
 }
 
 /** Types with their own flow beyond the ticker ones. */
@@ -48,7 +50,7 @@ const FLOWS: Record<string, (props: FlowProps) => React.ReactNode> = {
 
 /**
  * Full-height Create Asset sheet: asset type → its flow — search (stocks, crypto) → quantities, or Add Ticker; real
- * estate; a domain; physical valuables (kind → details). Every open starts over.
+ * estate; a domain; physical valuables (kind → details). Every open starts over, on `defaultType`'s flow when given.
  */
 export function CreateAssetSheet({ open, onOpenChange, ...props }: Props) {
   return (
@@ -61,9 +63,14 @@ export function CreateAssetSheet({ open, onOpenChange, ...props }: Props) {
   )
 }
 
-function CreateAssetFlow({ defaultCurrency = 'USD', ...props }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
-  const [type, setType] = useState<string | null>(null)
-  const [started, setStarted] = useState(false)
+function CreateAssetFlow({
+  defaultCurrency = 'USD',
+  defaultType,
+  ...props
+}: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+  const startOn = defaultType && !UNAVAILABLE_ASSET_TYPES.includes(defaultType) ? defaultType : null
+  const [type, setType] = useState<string | null>(startOn)
+  const [started, setStarted] = useState(!!startOn)
   const ticker = kindForType(type)
   const Flow = type ? FLOWS[type] : undefined
   const flowProps: FlowProps = { ...props, defaultCurrency, onBack: () => setStarted(false) }

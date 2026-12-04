@@ -1,4 +1,4 @@
-// Palette content. Mock until actions and AI are wired to the app.
+// Palette content. The portfolio topbar acts on picks: actions by `id`, everything else is asked of Silo AI.
 
 export interface QuickAction {
   id: string

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useMe, UserAvatar } from '@/features/account'
-import { CommandPalette } from '@/features/command-palette'
+import { CommandPalette, type PaletteSelection } from '@/features/command-palette'
 import { CurrencySelector, inviteLinkQuery, usePortfolio } from '@/features/portfolios'
 import { PortfolioShareModal } from '@/features/sharing'
 import { AiSparkleIcon, RefreshIcon, SearchIcon } from '@/components/icons'
@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useSiloAiPanel } from '@/stores/silo-ai-store'
 import { SidebarMenuButton } from '@/routes/-components/sidebar-frame'
+import { useAskSiloAi } from '@/features/silo-ai'
+import { useQuickActions } from './use-quick-actions'
 
 /**
  * App header (pinned by the shell): menu (mobile), search (⌘K palette) with Silo AI, last sync, currency, user, and
@@ -22,6 +24,17 @@ export function Topbar({ portfolioId, canShare }: { portfolioId: string; canShar
   // The invite link is made the first time it's asked for, so only once the owner opens Share.
   const { data: inviteLink } = useQuery({ ...inviteLinkQuery(portfolioId), enabled: canShare && sharing })
   const [searching, setSearching] = useState(false)
+  const quick = useQuickActions(portfolioId)
+  const ask = useAskSiloAi()
+  // The palette's quick actions go where the dashboard's do; anything typed or suggested goes to Silo AI.
+  const PALETTE_ACTIONS: Record<string, () => void> = {
+    'add-stock': () => quick.addAsset('stock'),
+    'add-crypto': () => quick.addAsset('crypto'),
+    'add-real-estate': () => quick.addAsset('real_estate'),
+    'add-debt': quick.addDebt,
+    'upload-document': quick.uploadDocument,
+  }
+  const onPaletteSelect = (s: PaletteSelection) => (s.kind === 'action' ? PALETTE_ACTIONS[s.action.id]?.() : ask(s.prompt))
 
   // ⌘K / Ctrl+K toggles the command palette from anywhere in the app.
   useEffect(() => {
@@ -107,7 +120,7 @@ export function Topbar({ portfolioId, canShare }: { portfolioId: string; canShar
           )}
         </div>
       </div>
-      <CommandPalette open={searching} onOpenChange={setSearching} />
+      <CommandPalette open={searching} onOpenChange={setSearching} onSelect={onPaletteSelect} />
     </header>
   )
 }

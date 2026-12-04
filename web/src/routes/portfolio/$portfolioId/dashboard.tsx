@@ -4,6 +4,7 @@ import { useMe } from '@/features/account'
 import { DashboardOverview, WelcomeModal, type DashboardPeriod } from '@/features/dashboard'
 import { usePortfolio } from '@/features/portfolios'
 import { useSiloAiPanel } from '@/stores/silo-ai-store'
+import { useQuickActions } from './-components/use-quick-actions'
 
 type DashboardSearch = {
   /** Set by onboarding: open the welcome intro once on arrival. */
@@ -28,6 +29,7 @@ function DashboardPage() {
   const portfolio = usePortfolio(portfolioId)
   const { data: me } = useMe()
   const openAi = useSiloAiPanel((s) => s.setOpen)
+  const quick = useQuickActions(portfolioId)
   const [period, setPeriod] = useState<DashboardPeriod>('1M')
   const [firstLoad, setFirstLoad] = useState(() => !welcomeShownThisLoad)
   useEffect(() => {
@@ -42,10 +44,9 @@ function DashboardPage() {
         firstName={me?.first_name}
         period={period}
         onPeriodChange={setPeriod}
-        // TODO: open Add Asset on the picked type (stock, crypto, real estate) once the sheet takes one.
-        onAddAsset={() => navigate({ to: '/portfolio/$portfolioId/assets', params: { portfolioId }, search: { create: true } })}
-        onAddDebt={() => navigate({ to: '/portfolio/$portfolioId/debts', params: { portfolioId }, search: { create: true } })}
-        onUploadDocument={() => navigate({ to: '/portfolio/$portfolioId/vault', params: { portfolioId } })}
+        onAddAsset={quick.addAsset}
+        onAddDebt={quick.addDebt}
+        onUploadDocument={quick.uploadDocument}
         onTalkToAi={() => openAi(true)}
       />
       <WelcomeModal

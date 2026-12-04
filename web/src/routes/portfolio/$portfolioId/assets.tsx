@@ -35,12 +35,15 @@ interface AssetsSearch {
   folder?: string
   /** Open the Create Asset sheet (e.g. from the dashboard's quick actions); with no folder yet, Create Folder first */
   create?: boolean
+  /** With `create`: the asset type to start on (e.g. `crypto_ticker`) */
+  type?: string
 }
 
 export const Route = createFileRoute('/portfolio/$portfolioId/assets')({
   validateSearch: (search: Record<string, unknown>): AssetsSearch => ({
     ...(typeof search.folder === 'string' && { folder: search.folder }),
     ...(search.create === true && { create: true }),
+    ...(search.create === true && typeof search.type === 'string' && { type: search.type }),
   }),
   // Like debts: search is read from location (not loaderDeps) so switching folders keeps the page.
   loader: async ({ context: { queryClient }, params: { portfolioId }, location }) => {
@@ -98,7 +101,7 @@ function AssetsPage() {
   const { data: assets = [], isPending, isPlaceholderData } = useAssets(portfolioId, folderId)
   const setSearch = (patch: Partial<AssetsSearch>) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true })
   const setFolder = (id: string) => setSearch({ folder: id })
-  const setCreating = (create: boolean) => setSearch({ create: create || undefined })
+  const setCreating = (create: boolean) => setSearch(create ? { create } : { create: undefined, type: undefined })
   // ?create (e.g. from the dashboard) does nothing for a viewer.
   const creating = !!search.create && !readOnly
 
@@ -222,6 +225,7 @@ function AssetsPage() {
         defaultCurrency={portfolio.base_currency}
         open={creating && !!folderId}
         onOpenChange={setCreating}
+        defaultType={search.type}
         onCreated={() => toast.success('Asset has been created successfully!')}
       />
       <ExportDialog
