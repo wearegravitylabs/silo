@@ -29,7 +29,7 @@ export function PartnerRow({
   const label = member.name ?? member.email
 
   return (
-    <tr className={cn('h-18 transition-colors', (menuOpen || selected) && 'bg-surface')}>
+    <tr className="h-18" data-active={menuOpen || selected || undefined}>
       <SelectCell checked={selected} onChange={onSelect} label={`Select ${label}`} />
       <td>
         <div className="flex min-w-0 items-center gap-2">

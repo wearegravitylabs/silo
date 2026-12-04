@@ -153,7 +153,7 @@ function RuleRow({
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
-    <tr className={cn('h-14 transition-colors', menuOpen && 'bg-surface')}>
+    <tr className="h-14" data-active={menuOpen || undefined}>
       <td className="pl-3 md:pl-4">
         <Switch
           checked={rule.enabled}

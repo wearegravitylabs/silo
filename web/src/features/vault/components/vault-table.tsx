@@ -20,7 +20,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { PendingUpload } from '@/hooks/use-document-uploads'
 import { downloadUrl } from '@/lib/download'
 import { formatFileSizeShort } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { getVaultDocumentUrl } from '../api'
 import { documentTitle, documentType } from '../constants'
 import { useVaultDocumentMutations } from '../queries'
@@ -143,7 +142,7 @@ function DocumentRow({
   const title = documentTitle(doc.file_name)
 
   return (
-    <tr className={cn('h-18 transition-colors', (menuOpen || selected) && 'bg-surface')}>
+    <tr className="h-18" data-active={menuOpen || selected || undefined}>
       <SelectCell checked={selected} onChange={onSelect} label={`Select ${title}`} />
       <td>
         <div className="flex min-w-0 items-center gap-2">
