@@ -31,21 +31,20 @@ export const uploadAvatar = async (file: File) => {
 
 export const removeAvatar = () => updateProfile({ avatar_url: null })
 
-/** Mock accounts that already exist, so Change Email can hit both outcomes. */
-const EXISTING_EMAILS = new Set(['osonuga.daniel@gmail.com', 'taiwo.odetola@gmail.com', 'jane.doe@gmail.com'])
-
-// TODO: mocked. Real call: api<{ exists: boolean }>('/users/email-check', { method: 'POST', body: { email } })
-/** Whether another account already uses this email (an email can't move onto an existing account). */
+/** Whether another account already uses this email (an email can't move onto an existing account). Yours counts as free. */
 export const checkEmail = async (email: string): Promise<{ exists: boolean }> => {
-  await delay()
-  return { exists: EXISTING_EMAILS.has(email.toLowerCase()) }
+  const { available } = await api<{ available: boolean }>('/users/email-available', { params: { email } })
+  return { exists: !available }
 }
 
-// TODO: mocked. Real call: api('/users/me/email', { method: 'POST', body: { email } })
-/** Sends a verification link to the new address; the change applies once it's clicked. */
-export const requestEmailChange = async (_email: string): Promise<void> => {
-  await delay()
+/** Emails a link to the new address; the change applies once it's opened (see confirmEmailChange). */
+export const requestEmailChange = async (email: string): Promise<void> => {
+  await api('/users/me/email', { method: 'POST', body: { email } })
 }
+
+/** The emailed link's token: switches the account to the new address. Works signed out too. */
+export const confirmEmailChange = async (token: string) =>
+  toUser(await api<User>('/auth/confirm-email-change', { method: 'POST', body: { token } }))
 
 /** Emails a one-time code that confirms account deletion. */
 export const requestDeletionCode = () => api('/users/me/confirmation-code', { method: 'POST', body: { purpose: 'delete_account' } })

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './../routes/__root'
 import { Route as IndexRouteImport } from './../routes/index'
 import { Route as AuthRouteRouteImport } from './../routes/_auth/route'
+import { Route as ConfirmEmailRouteImport } from './../routes/confirm-email'
 import { Route as OnboardingRouteRouteImport } from './../routes/onboarding/route'
 import { Route as SettingsRouteRouteImport } from './../routes/settings/route'
 import { Route as AuthLoginRouteImport } from './../routes/_auth/login'
@@ -49,6 +50,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ConfirmEmailRoute = ConfirmEmailRouteImport.update({
+  id: '/confirm-email',
+  path: '/confirm-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRouteRoute = OnboardingRouteRouteImport.update({
@@ -213,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/onboarding': typeof OnboardingRouteRouteWithChildren
   '/settings': typeof SettingsRouteRouteWithChildren
+  '/confirm-email': typeof ConfirmEmailRoute
   '/portfolio/$portfolioId': typeof PortfolioPortfolioIdRouteRouteWithChildren
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
@@ -244,6 +251,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/confirm-email': typeof ConfirmEmailRoute
   '/portfolio/$portfolioId': typeof PortfolioPortfolioIdRouteRouteWithChildren
   '/login': typeof AuthLoginRoute
   '/sign-up': typeof AuthSignUpRoute
@@ -279,6 +287,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteRouteWithChildren
   '/onboarding': typeof OnboardingRouteRouteWithChildren
   '/settings': typeof SettingsRouteRouteWithChildren
+  '/confirm-email': typeof ConfirmEmailRoute
   '/portfolio/$portfolioId': typeof PortfolioPortfolioIdRouteRouteWithChildren
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/sign-up': typeof AuthSignUpRoute
@@ -314,6 +323,7 @@ export interface FileRouteTypes {
     | '/'
     | '/onboarding'
     | '/settings'
+    | '/confirm-email'
     | '/portfolio/$portfolioId'
     | '/login'
     | '/sign-up'
@@ -345,6 +355,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/confirm-email'
     | '/portfolio/$portfolioId'
     | '/login'
     | '/sign-up'
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/onboarding'
     | '/settings'
+    | '/confirm-email'
     | '/portfolio/$portfolioId'
     | '/_auth/login'
     | '/_auth/sign-up'
@@ -414,6 +426,7 @@ export interface RootRouteChildren {
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   OnboardingRouteRoute: typeof OnboardingRouteRouteWithChildren
   SettingsRouteRoute: typeof SettingsRouteRouteWithChildren
+  ConfirmEmailRoute: typeof ConfirmEmailRoute
   PortfolioPortfolioIdRouteRoute: typeof PortfolioPortfolioIdRouteRouteWithChildren
   DevModalsRoute: typeof DevModalsRoute
   DevSiloAiRoute: typeof DevSiloAiRoute
@@ -435,6 +448,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/confirm-email': {
+      id: '/confirm-email'
+      path: '/confirm-email'
+      fullPath: '/confirm-email'
+      preLoaderRoute: typeof ConfirmEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -743,6 +763,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRouteRoute: AuthRouteRouteWithChildren,
   OnboardingRouteRoute: OnboardingRouteRouteWithChildren,
   SettingsRouteRoute: SettingsRouteRouteWithChildren,
+  ConfirmEmailRoute: ConfirmEmailRoute,
   PortfolioPortfolioIdRouteRoute: PortfolioPortfolioIdRouteRouteWithChildren,
   DevModalsRoute: DevModalsRoute,
   DevSiloAiRoute: DevSiloAiRoute,

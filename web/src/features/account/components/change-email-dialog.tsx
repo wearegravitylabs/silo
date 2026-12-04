@@ -4,6 +4,7 @@ import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { ApiError, getErrorMessage } from '@/lib/api-client'
 import { isEmail } from '@/lib/validation'
 import { useCheckEmail, useRequestEmailChange } from '../queries'
 
@@ -12,7 +13,7 @@ export type ChangeEmailView = 'enter' | 'available' | 'exists'
 
 /**
  * Change the account email: check the new address isn't tied to another account, then email it a verification
- * link. Reopens on an empty first step.
+ * link; the change applies once the link is opened (the confirm-email page). Reopens on an empty first step.
  */
 export function ChangeEmailDialog({
   open,
@@ -48,17 +49,21 @@ export function ChangeEmailDialog({
     if (next.toLowerCase() === currentEmail.toLowerCase()) return setError('This is already your email address')
     check.mutate(next, {
       onSuccess: ({ exists }) => setView(exists ? 'exists' : 'available'),
-      onError: () => setError('Couldn’t check that email. Try again.'),
+      onError: (err) => setError(getErrorMessage(err, 'Couldn’t check that email. Try again.')),
     })
   }
 
   const sendLink = () =>
     send.mutate(email.trim(), {
       onSuccess: () => {
-        toast.success(`Verification link sent to ${email.trim()}`)
+        toast.success(`Verification link sent to ${email.trim()}. Open it to finish the change.`)
         onOpenChange(false)
       },
-      onError: () => toast.error('Couldn’t send the verification link. Try again.'),
+      onError: (err) =>
+        // Taken since the check: say so the same way.
+        err instanceof ApiError && err.code === 'USER_EMAIL_EXISTS'
+          ? setView('exists')
+          : toast.error(getErrorMessage(err, 'Couldn’t send the verification link. Try again.')),
     })
 
   return (
