@@ -1,15 +1,12 @@
 import { api, uploadWithProgress } from '@/lib/api-client'
-import { mockDelay } from '@/lib/mock'
 import { queryClient } from '@/lib/query-client'
-import { createVault, unwrapKey, verifierFor, type Kdf } from './crypto'
+import { createVault, rewrapKey, unwrapKey, verifierFor, type Kdf } from './crypto'
 import type { VaultDocument, VaultStatus } from './types'
 
 // A real portfolio's vault is the API's: its documents, shared by everyone in the portfolio, and its password, which
 // only ever reaches the API as a verifier (see crypto.ts). Unlocking opens the vault key here, in memory only, so the
 // vault locks again on reload (or after the user's auto-lock time).
 // TODO: files are still uploaded as they are (the API accepts plain files); they're encrypted with the key next.
-const DELAY = 600
-const later = mockDelay(DELAY)
 
 // ─── Password and unlocking ───────────────────────────────────────────────────
 
@@ -122,17 +119,38 @@ export const deleteVaultDocument = async (portfolioId: string, docId: string) =>
   return null
 }
 
-// Changing the password proves it's you first: a link + code go to the account email, the code is checked, then
-// the new password is set. TODO: no endpoints yet. Mock: any 6-digit code works except "000000".
-const MOCK_INVALID_CODE = '000000'
-const fail = (message: string) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error(message)), DELAY))
+// ─── Changing the password ────────────────────────────────────────────────────
+// It proves it's you twice: a code emailed to the account (checked by the API when the change is sent) and the current
+// password, which also opens the vault key so the browser can lock the same key with the new password. Existing files
+// stay readable.
 
-export const requestVaultPasswordChange = (_portfolioId: string) => later(null)
+/** Emails the owner a code for changing this vault's password. */
+export const requestVaultPasswordChange = async (portfolioId: string) => {
+  await api('/users/me/confirmation-code', { method: 'POST', body: { purpose: 'change_vault_password', portfolio_id: portfolioId } })
+  return null
+}
 
-export const verifyVaultPasswordCode = (_portfolioId: string, code: string) =>
-  code === MOCK_INVALID_CODE ? fail('Invalid code, please try again!') : later(null)
-
-export const changeVaultPassword = (_portfolioId: string, code: string, _password: string): Promise<VaultStatus> => {
-  if (code === MOCK_INVALID_CODE) return fail('Invalid code, please try again!')
-  return later({ has_password: true, unlocked: false })
+/**
+ * Rejects with an ApiError: INVALID_VAULT_PASSWORD (current password wrong), INVALID_CODE (code wrong or expired) or
+ * VAULT_LOCKED (too many wrong passwords).
+ */
+export const changeVaultPassword = async (
+  portfolioId: string,
+  { code, currentPassword, password }: { code: string; currentPassword: string; password: string },
+): Promise<VaultStatus> => {
+  const status = await fetchStatus(portfolioId)
+  if (!status.salt || !status.kdf) throw new Error('This vault has no password yet')
+  const vault = { salt: status.salt, kdf: status.kdf }
+  const oldVerifier = await verifierFor(currentPassword, vault)
+  // The lockbox the current password opens; checking the password here counts toward the wrong-tries limit, as unlocking does.
+  const { wrapped_key } = await api<{ wrapped_key: string }>(`${vaultPath(portfolioId)}/unlock`, {
+    method: 'POST',
+    body: { verifier: oldVerifier },
+  })
+  const key = await unwrapKey(wrapped_key, currentPassword, vault)
+  await api(`${vaultPath(portfolioId)}/password/change`, {
+    method: 'POST',
+    body: { code, old_verifier: oldVerifier, ...(await rewrapKey(key, password)) },
+  })
+  return getVaultStatus(portfolioId) // same key, so an open vault stays open
 }
