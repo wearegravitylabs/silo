@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/page-header'
 import { TrendLine } from '@/components/trend-line'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SegmentedTabs, SegmentedTabsList, SegmentedTabsTrigger } from '@/components/ui/segmented-tabs'
+import { cn } from '@/lib/utils'
 import { formatMoney } from '@/lib/format'
 import { HORIZON_YEARS, projectionChange } from '../constants'
 import type { ProjectionChange, ProjectionView } from '../types'
@@ -21,6 +22,7 @@ export function ProjectionsHeader({
   onHorizonChange,
   view,
   onViewChange,
+  updating,
 }: {
   value: number | null
   /** The API's change from today to the horizon */
@@ -30,6 +32,8 @@ export function ProjectionsHeader({
   onHorizonChange: (year: number) => void
   view: ProjectionView
   onViewChange: (view: ProjectionView) => void
+  /** The API is working the projection out again after a change: the value dims until it's back */
+  updating?: boolean
 }) {
   const change = rawChange ? projectionChange(rawChange, currency) : null
 
@@ -38,7 +42,10 @@ export function ProjectionsHeader({
       eyebrow="Projections"
       className="items-center px-4 pt-5 md:px-10"
       title={
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div
+          aria-busy={updating || undefined}
+          className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 transition-opacity', updating && 'opacity-60')}
+        >
           <h1 className="text-xl leading-7">{value != null ? formatMoney(value, currency) : '—'}</h1>
           {change && <TrendLine delta={change.delta} amount={change.amount} pct={change.pct} />}
         </div>

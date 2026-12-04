@@ -9,7 +9,8 @@ import { RuleTemplateCard } from './rule-template-card'
 
 /**
  * "Add New Rule" panel for one scenario: a tab per rule family, each listing its templates. Filling a template's
- * blanks enables its Add, which reports the rule and closes the panel.
+ * blanks enables its Add, which saves the rule (`onAdd`'s promise): that card shows "Adding…" and the other Adds wait,
+ * then the panel closes. A failed save keeps it open (the caller says why).
  */
 export function AddRuleSheet({
   scenarioName,
@@ -23,12 +24,24 @@ export function AddRuleSheet({
   scenarioName: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  onAdd: (template: RuleTemplateId, values: Record<string, string>) => void
+  onAdd: (template: RuleTemplateId, values: Record<string, string>) => Promise<unknown> | void
   currency: string
   options: RuleOptions
   defaultTab?: RuleTab
 }) {
   const [tab, setTab] = useState<RuleTab>(defaultTab)
+  const [adding, setAdding] = useState<RuleTemplateId | null>(null)
+  const add = async (template: RuleTemplateId, values: Record<string, string>) => {
+    setAdding(template)
+    try {
+      await onAdd(template, values)
+      onOpenChange(false)
+    } catch {
+      // stays open; the caller has said what went wrong
+    } finally {
+      setAdding(null)
+    }
+  }
   const { description } = RULE_TABS.find((t) => t.id === tab)!
 
   return (
@@ -59,10 +72,9 @@ export function AddRuleSheet({
               template={id}
               currency={currency}
               options={options}
-              onAdd={(values) => {
-                onAdd(id, values)
-                onOpenChange(false)
-              }}
+              adding={adding === id}
+              disabled={adding !== null}
+              onAdd={(values) => void add(id, values)}
             />
           ))}
         </div>

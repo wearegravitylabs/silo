@@ -25,6 +25,7 @@ export function RulesTable({
   currency,
   options,
   onToggle,
+  togglingIds = [],
   onChange,
   onDelete,
   onAdd,
@@ -34,13 +35,18 @@ export function RulesTable({
   currency: string
   options: RuleOptions
   onToggle: (ids: string[], enabled: boolean) => void
-  onChange: (id: string, values: Record<string, string>) => void
-  onDelete: (id: string) => void
+  /** Rules whose on/off is saving: their switches wait (and the all-rules switch while any do) */
+  togglingIds?: string[]
+  /** Saves a blank; its dialog waits for the promise */
+  onChange: (id: string, values: Record<string, string>) => Promise<unknown>
+  /** Deletes a rule; the confirm dialog waits for the promise */
+  onDelete: (id: string) => Promise<unknown>
   onAdd: () => void
   onExport: () => void
 }) {
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
+  const [removing, setRemoving] = useState(false)
   const readOnly = useReadOnly()
   const text = (r: ProjectionRule) => ruleText(r, currency, options).toLowerCase()
   const q = search.trim().toLowerCase()
@@ -81,7 +87,7 @@ export function RulesTable({
                 on,
               )
             }
-            disabled={readOnly || rules.length === 0}
+            disabled={readOnly || rules.length === 0 || togglingIds.length > 0}
             aria-label="Turn all rules on or off"
           />
         }
@@ -106,6 +112,7 @@ export function RulesTable({
             currency={currency}
             options={options}
             readOnly={readOnly}
+            toggling={togglingIds.includes(rule.id)}
             onToggle={(on) => onToggle([rule.id], on)}
             onChange={(values) => onChange(rule.id, values)}
             onDelete={() => setDeleting(rule.id)}
@@ -115,13 +122,22 @@ export function RulesTable({
 
       <ConfirmDialog
         open={!!deleting}
-        onOpenChange={(open) => !open && setDeleting(null)}
+        onOpenChange={(open) => !open && !removing && setDeleting(null)}
         title="Delete Rule"
         cancelLabel="Close"
         confirmLabel="Delete Rule"
-        onConfirm={() => {
-          if (deleting) onDelete(deleting)
-          setDeleting(null)
+        pending={removing}
+        onConfirm={async () => {
+          if (!deleting || removing) return
+          setRemoving(true)
+          try {
+            await onDelete(deleting)
+            setDeleting(null)
+          } catch {
+            // stays open; the caller has said what went wrong
+          } finally {
+            setRemoving(false)
+          }
         }}
       >
         You’re about to delete this rule from your projection. This action cannot be undone
@@ -137,6 +153,7 @@ function RuleRow({
   currency,
   options,
   readOnly,
+  toggling,
   onToggle,
   onChange,
   onDelete,
@@ -146,8 +163,9 @@ function RuleRow({
   currency: string
   options: RuleOptions
   readOnly?: boolean
+  toggling?: boolean
   onToggle: (on: boolean) => void
-  onChange: (values: Record<string, string>) => void
+  onChange: (values: Record<string, string>) => Promise<unknown>
   onDelete: () => void
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -158,7 +176,8 @@ function RuleRow({
         <Switch
           checked={rule.enabled}
           onCheckedChange={onToggle}
-          disabled={readOnly}
+          disabled={readOnly || toggling}
+          aria-busy={toggling || undefined}
           aria-label={`${label}: ${rule.enabled ? 'on' : 'off'}`}
         />
       </td>

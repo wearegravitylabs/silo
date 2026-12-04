@@ -20,6 +20,7 @@ export function ScenarioTabs({
   activeId,
   onSelect,
   onEdit,
+  saving,
   onDelete,
   deleting,
   onAdd,
@@ -29,7 +30,9 @@ export function ScenarioTabs({
   values: Record<string, string>
   activeId: string
   onSelect: (id: string) => void
-  onEdit: (id: string, patch: { name: string; color: string }) => void
+  /** Saves a name or colour change; the dialog closes once it resolves (open on failure) */
+  onEdit: (id: string, patch: { name: string; color: string }) => Promise<unknown>
+  saving?: boolean
   onDelete: (id: string, done: () => void) => void
   deleting?: boolean
   /** ⊕: create a scenario */
@@ -103,10 +106,13 @@ export function ScenarioTabs({
           scenario={editing}
           open={!!editing}
           onOpenChange={(open) => !open && setEditing(null)}
-          onSave={(patch) => {
-            onEdit(editing.id, patch)
-            setEditing(null)
-          }}
+          saving={saving}
+          onSave={(patch) =>
+            onEdit(editing.id, patch).then(
+              () => setEditing(null),
+              () => undefined, // stays open; the caller has said what went wrong
+            )
+          }
         />
       )}
       <ConfirmDialog

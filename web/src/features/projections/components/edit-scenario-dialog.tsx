@@ -99,7 +99,7 @@ function EditForm({
             Close
           </Button>
         </DialogClose>
-        <Button type="submit" size="xs" disabled={!ready} loading={saving} loadingText="Creating…">
+        <Button type="submit" size="xs" disabled={!ready} loading={saving} loadingText={creating ? 'Creating…' : 'Saving…'}>
           {creating ? 'Create Scenario' : 'Save Changes'}
         </Button>
       </DialogFooter>

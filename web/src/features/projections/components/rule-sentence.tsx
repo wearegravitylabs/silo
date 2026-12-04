@@ -20,7 +20,8 @@ export function RuleSentence({
 }: {
   template: RuleTemplateId
   values: Record<string, string>
-  onChange?: (values: Record<string, string>) => void
+  /** May return a promise (saving to the API): the blank's dialog waits for it */
+  onChange?: (values: Record<string, string>) => Promise<unknown> | void
   currency: string
   options: RuleOptions
   /** Show unfilled blanks in red */

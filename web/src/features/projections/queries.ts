@@ -35,13 +35,15 @@ export const useProjectionMilestones = (portfolioId: string, scenarioId: string,
   })
 
 /**
- * One mutation per edit: patches the cache at once (so toggles and edits feel instant), then reloads the saved state
- * from the API.
+ * One mutation per edit, then the saved state reloads from the API. `optimistic` (toggles) patches the cache at once so
+ * it feels instant; without it the screen changes only once the API has saved, and the dialog asking shows the wait —
+ * so a new rule never shows with a made-up id, nor a failed edit for a moment.
  */
 const useEdit = <V>(
   portfolioId: string,
   edit: (s: ProjectionState, vars: V) => ProjectionState,
   save: (portfolioId: string, vars: V) => Promise<ProjectionState | void>,
+  optimistic = true,
 ) => {
   const qc = useQueryClient()
   const key = projectionKeys.all(portfolioId)
@@ -49,17 +51,20 @@ const useEdit = <V>(
     mutationFn: (vars: V) => save(portfolioId, vars),
     onMutate: (vars) => {
       const prev = qc.getQueryData<ProjectionState>(key)
-      if (prev) qc.setQueryData(key, edit(prev, vars))
-      return { prev }
+      if (prev && optimistic) qc.setQueryData(key, edit(prev, vars))
+      return { prev: optimistic ? prev : undefined }
     },
     onError: (_e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(key, ctx.prev)
       qc.invalidateQueries({ queryKey: key }) // part of a bulk change may have saved
     },
-    onSuccess: (state) => {
+    onSuccess: async (state) => {
       if (state) qc.setQueryData(key, state)
       // Reload the rest (the projections, and a real portfolio's saved state): the API works them out again.
-      qc.invalidateQueries({ queryKey: key })
+      if (optimistic) return void qc.invalidateQueries({ queryKey: key })
+      // A waiting edit finishes once the saved rules are back, so its dialog closes onto them; the charts follow.
+      void qc.invalidateQueries({ queryKey: key, predicate: (q) => q.queryKey.length > key.length })
+      await qc.invalidateQueries({ queryKey: key, exact: true })
     },
   })
 }
@@ -75,10 +80,10 @@ export const useCreateScenario = (portfolioId: string) => {
 
 export const useProjectionMutations = (portfolioId: string) => ({
   toggle: useEdit(portfolioId, edits.toggle, saves.toggle),
-  addRule: useEdit(portfolioId, edits.addRule, saves.addRule),
-  updateRule: useEdit(portfolioId, edits.updateRule, saves.updateRule),
-  removeRule: useEdit(portfolioId, edits.removeRule, saves.removeRule),
-  updateScenario: useEdit(portfolioId, edits.updateScenario, saves.updateScenario),
+  addRule: useEdit(portfolioId, edits.addRule, saves.addRule, false),
+  updateRule: useEdit(portfolioId, edits.updateRule, saves.updateRule, false),
+  removeRule: useEdit(portfolioId, edits.removeRule, saves.removeRule, false),
+  updateScenario: useEdit(portfolioId, edits.updateScenario, saves.updateScenario, false),
   removeScenario: useEdit(portfolioId, edits.removeScenario, saves.removeScenario),
   seenIntro: useEdit(
     portfolioId,
