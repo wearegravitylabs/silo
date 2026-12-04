@@ -19,3 +19,7 @@ export const stepPosition = (flow: OnboardingFlow, step: OnboardingStep) => step
 /** The step after this one, or undefined when the flow is finished. */
 export const nextStep = (flow: OnboardingFlow, step: OnboardingStep): OnboardingStep | undefined =>
   steps(flow)[steps(flow).indexOf(step) + 1]
+
+/** The step before this one, or undefined on the first step (no Back). */
+export const prevStep = (flow: OnboardingFlow, step: OnboardingStep): OnboardingStep | undefined =>
+  steps(flow)[steps(flow).indexOf(step) - 1]

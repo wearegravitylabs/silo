@@ -8,28 +8,72 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { getErrorMessage } from '@/lib/api-client'
 import { cn } from '@/lib/utils'
-import { AvatarPicker, avatarImageUrl, useCreatePortfolio, useCurrencies, type AvatarId, type Portfolio } from '@/features/portfolios'
+import {
+  AvatarPicker,
+  avatarIdFromImageUrl,
+  avatarImageUrl,
+  useCreatePortfolio,
+  useCurrencies,
+  useUpdatePortfolio,
+  type AvatarId,
+  type Portfolio,
+} from '@/features/portfolios'
 
-/** New-portfolio form (avatar, name, base currency, description). Calls onCreated with the new portfolio. */
-export function CreatePortfolioStep({ onCreated }: { onCreated: (portfolio: Portfolio) => void }) {
-  const [avatar, setAvatar] = useState<AvatarId>('lime')
-  const [name, setName] = useState('')
-  const [pickedCurrency, setCurrency] = useState<string | null>(null)
-  const [description, setDescription] = useState('')
+/**
+ * New-portfolio form (avatar, name, base currency, description). Calls onSaved with the saved portfolio and keeps the
+ * button busy until it settles. With `portfolio` (made earlier in this flow, reached with Back) it starts filled and
+ * saves changes to it instead of making another; unchanged, it just moves on.
+ */
+export function CreatePortfolioStep({
+  portfolio,
+  onSaved,
+}: {
+  portfolio?: Portfolio
+  onSaved: (portfolio: Portfolio) => Promise<void> | void
+}) {
+  const [avatar, setAvatar] = useState<AvatarId>(portfolio ? avatarIdFromImageUrl(portfolio.image_url) : 'lime')
+  const [name, setName] = useState(portfolio?.name ?? '')
+  const [pickedCurrency, setCurrency] = useState<string | null>(portfolio?.base_currency ?? null)
+  const [description, setDescription] = useState(portfolio?.description ?? '')
   const [submitted, setSubmitted] = useState(false)
-  const { mutate, isPending, error } = useCreatePortfolio()
+  const [moving, setMoving] = useState(false)
+  const create = useCreatePortfolio()
+  const update = useUpdatePortfolio(portfolio?.id ?? '')
+  const error = portfolio ? update.error : create.error
 
   const nameError = submitted && !name.trim() ? 'Enter a portfolio name' : undefined
   const currency = pickedCurrency ?? 'USD'
+  const busy = create.isPending || update.isPending || moving
+
+  const finish = async (saved: Portfolio) => {
+    setMoving(true)
+    try {
+      await onSaved(saved)
+    } finally {
+      setMoving(false)
+    }
+  }
 
   const handleSubmit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setSubmitted(true)
-    if (!name.trim()) return
-    mutate(
-      { name: name.trim(), base_currency: currency, description: description.trim() || undefined, image_url: avatarImageUrl(avatar) },
-      { onSuccess: onCreated },
+    if (!name.trim() || busy) return
+    const fields = {
+      name: name.trim(),
+      base_currency: currency,
+      description: description.trim(),
+      image_url: avatarImageUrl(avatar),
+    }
+    if (!portfolio) {
+      create.mutate({ ...fields, description: fields.description || undefined }, { onSuccess: finish })
+      return
+    }
+    // Only what changed
+    const changes = Object.fromEntries(
+      Object.entries(fields).filter(([key, value]) => value !== (portfolio[key as keyof typeof fields] ?? '')),
     )
+    if (!Object.keys(changes).length) return void finish(portfolio)
+    update.mutate(changes, { onSuccess: finish })
   }
 
   return (
@@ -72,7 +116,14 @@ export function CreatePortfolioStep({ onCreated }: { onCreated: (portfolio: Port
 
         {error && <FieldError message={getErrorMessage(error, 'Something went wrong')} />}
 
-        <Button type="submit" size="lg" disabled={!name.trim()} loading={isPending} loadingText="Creating…" className="mt-2 w-full">
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!name.trim()}
+          loading={busy}
+          loadingText={portfolio ? 'Saving…' : 'Creating…'}
+          className="mt-2 w-full"
+        >
           Continue
         </Button>
       </form>
