@@ -24,21 +24,40 @@ interface ApiVaultStatus {
 
 const vaultPath = (portfolioId: string) => `/portfolios/${portfolioId}/vault`
 
-/** Each unlocked vault's key, for this page load only. */
-const keys = new Map<string, { key: CryptoKey; keyVersion: number; lock?: ReturnType<typeof setTimeout> }>()
+/** Each unlocked vault's key, for this page load only; `until` is when auto-lock closes it (by the wall clock). */
+const keys = new Map<string, { key: CryptoKey; keyVersion: number; until?: number; lock?: ReturnType<typeof setTimeout> }>()
+
+/** Forgets the key and its documents; the page shows the lock screen again. */
+function lockNow(portfolioId: string) {
+  clearTimeout(keys.get(portfolioId)?.lock)
+  keys.delete(portfolioId)
+  // vaultKeys (queries.ts): documents are fetched again only after unlocking.
+  queryClient.removeQueries({ queryKey: ['vault', portfolioId, 'documents'] })
+  void queryClient.invalidateQueries({ queryKey: ['vault', portfolioId, 'status'] })
+}
+
+/** True while the vault's key is held and its auto-lock time hasn't passed (it's locked on the spot if it has). */
+function isOpen(portfolioId: string) {
+  const held = keys.get(portfolioId)
+  if (held?.until && Date.now() >= held.until) lockNow(portfolioId)
+  return keys.has(portfolioId)
+}
 
 /** Holds the vault key until reload, or for the user's auto-lock time when they've set one. */
 function keep(portfolioId: string, key: CryptoKey, keyVersion: number, autoLockMinutes: number) {
   clearTimeout(keys.get(portfolioId)?.lock)
-  const lock =
-    autoLockMinutes > 0
-      ? setTimeout(() => {
-          keys.delete(portfolioId)
-          // vaultKeys.status (queries.ts): the page shows the lock screen again.
-          void queryClient.invalidateQueries({ queryKey: ['vault', portfolioId, 'status'] })
-        }, autoLockMinutes * 60_000)
-      : undefined
-  keys.set(portfolioId, { key, keyVersion, lock })
+  const ms = autoLockMinutes * 60_000
+  const until = autoLockMinutes > 0 ? Date.now() + ms : undefined
+  const lock = until ? setTimeout(() => lockNow(portfolioId), ms) : undefined
+  keys.set(portfolioId, { key, keyVersion, until, lock })
+}
+
+// Timers can stall while the computer sleeps (or the tab is frozen), so coming back checks the real time too.
+if (typeof document !== 'undefined') {
+  const recheck = () => [...keys.keys()].forEach(isOpen)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && recheck())
+  window.addEventListener('focus', recheck)
+  window.addEventListener('pageshow', recheck)
 }
 
 // Signing out clears the cache (lib/session): the vault's status goes with it, and so must its key, so a vault never
@@ -52,14 +71,14 @@ queryClient.getQueryCache().subscribe((event) => {
 })
 
 /** The unlocked vault's key, or null while it's locked. */
-export const vaultKey = (portfolioId: string) => keys.get(portfolioId) ?? null
+export const vaultKey = (portfolioId: string) => (isOpen(portfolioId) ? keys.get(portfolioId)! : null)
 
 const fetchStatus = (portfolioId: string) => api<ApiVaultStatus>(`${vaultPath(portfolioId)}/status`)
 const UNLOCKED: VaultStatus = { has_password: true, unlocked: true }
 
 export const getVaultStatus = async (portfolioId: string): Promise<VaultStatus> => {
   const status = await fetchStatus(portfolioId)
-  return { has_password: status.password_set, unlocked: status.password_set && keys.has(portfolioId) }
+  return { has_password: status.password_set, unlocked: status.password_set && isOpen(portfolioId) }
 }
 
 /** Sets the vault password (an owner only) and unlocks the vault. */

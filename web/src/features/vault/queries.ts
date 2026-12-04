@@ -26,7 +26,8 @@ export const vaultDocumentsQuery = (portfolioId: string) =>
 /** Password set / unlocked. Suspends — preload with `vaultStatusQuery` in the route loader. */
 export const useVaultStatus = (portfolioId: string) => useSuspenseQuery(vaultStatusQuery(portfolioId)).data
 
-export const useVaultDocuments = (portfolioId: string) => useQuery(vaultDocumentsQuery(portfolioId))
+/** The vault's documents; `enabled` false while it's locked, so nothing about them loads before unlocking. */
+export const useVaultDocuments = (portfolioId: string, enabled = true) => useQuery({ ...vaultDocumentsQuery(portfolioId), enabled })
 
 /** Create the password or unlock with it; either way the vault opens. */
 const useVaultAccess = (portfolioId: string, access: (portfolioId: string, password: string) => Promise<VaultStatus>) => {

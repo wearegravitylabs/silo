@@ -15,11 +15,11 @@ import {
 } from '@/features/vault'
 
 export const Route = createFileRoute('/portfolio/$portfolioId/vault')({
-  loader: ({ context: { queryClient }, params: { portfolioId } }) =>
-    Promise.all([
-      queryClient.query({ ...vaultStatusQuery(portfolioId), staleTime: 'static' }),
-      queryClient.query({ ...vaultDocumentsQuery(portfolioId), staleTime: 'static' }),
-    ]),
+  // The documents load only once the vault is open (no password yet, or unlocked), never behind the lock screen.
+  loader: async ({ context: { queryClient }, params: { portfolioId } }) => {
+    const status = await queryClient.query({ ...vaultStatusQuery(portfolioId), staleTime: 'static' })
+    if (!status.has_password || status.unlocked) await queryClient.query({ ...vaultDocumentsQuery(portfolioId), staleTime: 'static' })
+  },
   pendingComponent: VaultSkeleton,
   component: VaultPage,
 })
@@ -33,13 +33,14 @@ function VaultPage() {
   const { portfolioId } = Route.useParams()
   const navigate = Route.useNavigate()
   const status = useVaultStatus(portfolioId)
-  const { data: documents = [], isPending } = useVaultDocuments(portfolioId)
+  const open = !status.has_password || status.unlocked
+  const { data: documents = [], isPending } = useVaultDocuments(portfolioId, open)
   const { uploads, upload, cancel } = useVaultDocumentMutations(portfolioId)
   const readOnly = useReadOnly()
   const [setupOpen, setSetupOpen] = useState(!status.has_password && !readOnly)
   const fileInput = useRef<HTMLInputElement>(null)
 
-  if (status.has_password && !status.unlocked) return <VaultUnlock portfolioId={portfolioId} />
+  if (!open) return <VaultUnlock portfolioId={portfolioId} />
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
