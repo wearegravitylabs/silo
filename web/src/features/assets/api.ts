@@ -13,8 +13,9 @@ import type {
   TickerResult,
 } from './types'
 
-// Assets are the API's. Still to come (shown as "Coming soon" in Add Asset): listed crypto (the API has no coin prices),
-// and connected banks and exchanges or wallets. Address search is mocked until the backend offers one.
+// Assets are the API's. Still to come (shown as "Coming soon" in Add Asset): connected banks and exchanges or wallets.
+// Address search is mocked until the backend offers one. Coins come from CoinGecko through the API (search, and prices
+// on each purchase date); TODO: the API needs COINGECKO_API_KEY — without it searches are slow and pricing can fail.
 
 // ─── API shapes ───────────────────────────────────────────────────────────────
 
@@ -30,8 +31,10 @@ export interface ApiAsset {
   investability: 'cash' | 'investable' | 'non_investable'
   investability_editable?: boolean
   logo_url: string
+  image_url?: string | null
   ownership_pct: number
-  metadata?: { detail?: string; status?: string; color?: string; pictures?: string[] } | null
+  /** `symbol`: a listed coin's code ("BTC"); its ticker is CoinGecko's id ("bitcoin") */
+  metadata?: { detail?: string; status?: string; color?: string; pictures?: string[]; symbol?: string } | null
   owned_value_converted: number
   converted_currency: string
   /** Change over the last 30 days, in %; null for an asset added in that time */
@@ -55,8 +58,9 @@ export const toAssetItem = (a: ApiAsset): AssetItem => ({
   folder_id: fromApiFolderId(a.folder_id),
   asset_type: fromApiType(a.asset_type),
   name: a.name,
-  ticker: a.ticker || null,
-  logo_url: a.logo_url || null,
+  // A listed coin shows its code; the id stays the API's business.
+  ticker: a.metadata?.symbol || a.ticker || null,
+  logo_url: a.logo_url || a.image_url || null,
   investability: a.investability === 'non_investable' ? 'non_investable' : 'investable',
   investability_editable: a.investability_editable ?? true,
   owned_value_converted: a.owned_value_converted,
@@ -64,7 +68,7 @@ export const toAssetItem = (a: ApiAsset): AssetItem => ({
   total_quantity: HELD_IN_UNITS.includes(a.asset_type) ? a.quantity : null,
   change_pct_1m: a.change_pct_1m ?? null,
   needs_attention: false,
-  detail: a.metadata?.detail ?? (a.ticker || null),
+  detail: a.metadata?.detail ?? (a.metadata?.symbol || a.ticker || null),
   status: a.metadata?.status ?? null,
   color: a.metadata?.color ?? null,
   pictures: a.metadata?.pictures ?? [],
@@ -159,15 +163,40 @@ async function searchStocks(q: string): Promise<TickerResult[]> {
   return found
 }
 
-/** Listed stocks whose ticker or name matches `q` (the popular ones while it's empty). Coins: none until the API has them. */
-export const searchTickers = async (kind: TickerKind, q: string): Promise<TickerResult[]> =>
-  kind === 'stock' ? searchStocks(q.trim().toLowerCase()) : []
+interface ApiCoin {
+  /** CoinGecko's id ("bitcoin") */
+  ticker: string
+  company_name: string
+  /** The coin's code ("BTC") */
+  exchange: string
+  logo_url?: string
+}
+
+/** Coins whose name or code matches `q` (CoinGecko, through the API); nothing until something is typed. No prices. */
+async function searchCoins(portfolioId: string, q: string): Promise<TickerResult[]> {
+  if (q.length < 2) return []
+  const list = await api<ApiCoin[] | null>(`/portfolios/${portfolioId}/assets/ticker/search`, { params: { q, type: 'crypto' } })
+  return (list ?? []).map((c) => ({
+    ticker: c.ticker,
+    symbol: c.exchange,
+    name: c.company_name,
+    logo_url: c.logo_url || null,
+    price: null,
+    currency: 'USD',
+    change: null,
+    change_pct: null,
+  }))
+}
+
+/** Listed stocks or coins whose ticker or name matches `q` (stocks: the popular ones while it's empty). */
+export const searchTickers = async (portfolioId: string, kind: TickerKind, q: string): Promise<TickerResult[]> =>
+  kind === 'stock' ? searchStocks(q.trim().toLowerCase()) : searchCoins(portfolioId, q.trim())
 
 /**
- * A listed stock's price for pricing a purchase: today's, as an estimate (the API prices each purchase on its own date
- * when the asset is created).
+ * A listed asset's price for pricing a purchase: today's, as an estimate (the API prices each purchase on its own date
+ * when the asset is created); null for coins, which have no price until then.
  */
-export const priceOn = (stock: Pick<TickerResult, 'price'>, _isoDateTime: string): number => stock.price
+export const priceOn = (ticker: Pick<TickerResult, 'price'>, _isoDateTime: string): number | null => ticker.price
 
 // ─── Create ───────────────────────────────────────────────────────────────────
 
@@ -175,11 +204,11 @@ const createInApi = async (portfolioId: string, body: Record<string, unknown>) =
   toAssetItem(await api<ApiAsset>(`/portfolios/${portfolioId}/assets`, { method: 'POST', body }))
 
 /**
- * Adds a stock or coin. A listed stock's purchases are priced by the API on their dates; if it can't find a price,
- * today's (what the summary showed) is used. Manual ones are priced at the entered price.
+ * Adds a stock or coin. A listed one's purchases are priced by the API on their dates; if it can't find a price, a
+ * stock uses today's (what the summary showed), and a coin answers ACQUISITION_PRICE_REQUIRED unless you gave what you
+ * paid (`paid`). Manual ones are priced at the entered price.
  */
 export const createAsset = async (portfolioId: string, input: CreateAssetInput): Promise<AssetItem> => {
-  if (input.asset_type === 'crypto_ticker') throw new Error('Crypto tickers can’t be added yet')
   const manual = input.asset_type.endsWith('_manual')
   const body = {
     folder_id: folderFor(input.folder_id),
@@ -190,13 +219,16 @@ export const createAsset = async (portfolioId: string, input: CreateAssetInput):
     currency: input.currency,
     country: input.country,
     current_price: manual ? input.price : undefined,
+    metadata: input.symbol ? { symbol: input.symbol } : undefined,
   }
   const lots = (price?: number) =>
     input.lots.map((l) => ({ quantity: l.quantity, acquisition_date: l.acquired_at.slice(0, 10), acquisition_price: price }))
+  const first = manual ? (input.price ?? undefined) : input.paid
   try {
-    return await createInApi(portfolioId, { ...body, lots: lots(manual ? input.price : undefined) })
+    return await createInApi(portfolioId, { ...body, lots: lots(first) })
   } catch (err) {
-    if (manual || !(err instanceof ApiError && err.code === 'ACQUISITION_PRICE_REQUIRED')) throw err
+    const unpriced = err instanceof ApiError && err.code === 'ACQUISITION_PRICE_REQUIRED'
+    if (manual || first !== undefined || input.price == null || !unpriced) throw err
     return createInApi(portfolioId, { ...body, lots: lots(input.price) })
   }
 }

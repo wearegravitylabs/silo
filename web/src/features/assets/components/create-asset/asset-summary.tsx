@@ -40,8 +40,8 @@ export function AssetSummary({
   symbol: string
   currency: string
   lots: Lots
-  /** Unit price of a purchase made at that moment */
-  priceAt: (acquiredAt: string) => number
+  /** Unit price of a purchase made at that moment; null while unknown (a coin the API will price on its dates) */
+  priceAt: (acquiredAt: string) => number | null
   canSubmit: boolean
   creating?: boolean
   error?: string
@@ -53,7 +53,9 @@ export function AssetSummary({
 }) {
   const [datesOpen, setDatesOpen] = useState(false)
   const money = (n: number) => formatMoney(n, currency, { spaced: false })
-  const { unitPrice, total, averaged } = lots.costBasis(priceAt)
+  // Unknown prices (a coin) leave the price and total to the API.
+  const known = lots.acquiredAts.every((at) => priceAt(at) != null)
+  const { unitPrice, total, averaged } = known ? lots.costBasis((at) => priceAt(at)!) : { unitPrice: null, total: null, averaged: false }
   const quantity = lots.totalQuantity
   const dates = lots.acquiredAts
   const several = dates.length > 1
@@ -97,8 +99,11 @@ export function AssetSummary({
               </ul>
             ),
           },
-          { label: 'Price per Quantity', value: `${averaged ? '~' : ''}${money(unitPrice)}` },
-          { label: 'Total Value', value: money(total), valueClassName: 'font-semibold' },
+          {
+            label: 'Price per Quantity',
+            value: unitPrice == null ? 'Market price on each date' : `${averaged ? '~' : ''}${money(unitPrice)}`,
+          },
+          { label: 'Total Value', value: total == null ? EMPTY : money(total), valueClassName: 'font-semibold' },
         ]}
       />
 
