@@ -1,9 +1,7 @@
 import { ClockIcon } from 'lucide-react'
 import { FormHeading } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
-
-// TODO: point at the real help centre once there is one.
-const HELP_URL = 'mailto:support@silo.app'
+import { SUPPORT_MAILTO } from '@/lib/support'
 
 /**
  * End of the invited flow: the join request is waiting on the portfolio owner. `onHome` (someone with portfolios of
@@ -26,7 +24,7 @@ export function RequestSentStep({ onHome }: { onHome?: () => void }) {
           </Button>
         )}
         <Button variant="secondary" size="lg" asChild className="shadow-elevated">
-          <a href={HELP_URL}>Get Help</a>
+          <a href={SUPPORT_MAILTO}>Get Help</a>
         </Button>
       </div>
     </div>

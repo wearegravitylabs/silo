@@ -3,7 +3,7 @@ import type { AccessRole, Member, MemberInput, SectionKey } from './types'
 
 // A portfolio's people are the API's. A member is addressed by their user id: inviting someone makes them an account
 // if they have none, so every invite has one. The design's "partner" is the API's "editor". Invite emails go out
-// through the API's mail service (TODO: they need a working Resend key); the invite stands without the email.
+// through the API's mail service (Resend); the invite stands even if the email fails, and can be resent.
 
 interface ApiMember {
   user_id: string

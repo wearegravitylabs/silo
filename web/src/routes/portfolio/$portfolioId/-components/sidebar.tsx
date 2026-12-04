@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatCompactMoney, formatMoney } from '@/lib/format'
 import { signOut } from '@/lib/session'
+import { SUPPORT_MAILTO } from '@/lib/support'
 import { cn } from '@/lib/utils'
 import { useSiloAiPanel } from '@/stores/silo-ai-store'
 import { useSidebarStore } from '@/stores/sidebar-store'
@@ -119,12 +120,7 @@ function SidebarContent({
         <div className={cn('flex h-14 items-center py-4', collapsed ? 'justify-center' : 'justify-between px-4')}>
           <UserMenu />
           {!collapsed && (
-            <a
-              href="mailto:support@silo.app"
-              aria-label="Help"
-              title="Help"
-              className="text-muted-foreground transition-opacity hover:opacity-70"
-            >
+            <a href={SUPPORT_MAILTO} aria-label="Help" title="Help" className="text-muted-foreground transition-opacity hover:opacity-70">
               <CircleHelpIcon className="size-4" />
             </a>
           )}
