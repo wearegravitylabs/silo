@@ -234,10 +234,13 @@ function AssetsPage() {
         open={exporting}
         onOpenChange={setExporting}
         onExport={() =>
-          exportFile.mutate(undefined, {
-            onSuccess: () => toast.success('Your assets have been downloaded'),
-            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your assets. Try again.')),
-          })
+          exportFile.mutateAsync().then(
+            () => toast.success('Your assets have been downloaded'),
+            (error) => {
+              toast.error(getErrorMessage(error, 'Couldn’t export your assets. Try again.'))
+              throw error // keeps the dialog open
+            },
+          )
         }
       />
     </AssetsShell>

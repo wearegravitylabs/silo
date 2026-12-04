@@ -182,12 +182,14 @@ function DocumentRow({
   )
 }
 
+/** One toast from "Preparing download…" to the result: the menu has closed, so this shows the wait for the link. */
 async function download(doc: VaultDocument) {
+  const id = toast.loading('Preparing download…')
   try {
     await downloadUrl(await getVaultDocumentUrl(doc), doc.file_name)
-    toast.success('Document has started downloading')
+    toast.success('Document has started downloading', { id })
   } catch {
-    toast.error('Something went wrong. Please try again.')
+    toast.error('Something went wrong. Please try again.', { id })
   }
 }
 

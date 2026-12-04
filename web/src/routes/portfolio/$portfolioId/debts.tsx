@@ -235,10 +235,13 @@ function DebtsPage() {
         open={exporting}
         onOpenChange={setExporting}
         onExport={() =>
-          exportFile.mutate(undefined, {
-            onSuccess: () => toast.success('Your debts have been downloaded'),
-            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your debts. Try again.')),
-          })
+          exportFile.mutateAsync().then(
+            () => toast.success('Your debts have been downloaded'),
+            (error) => {
+              toast.error(getErrorMessage(error, 'Couldn’t export your debts. Try again.'))
+              throw error // keeps the dialog open
+            },
+          )
         }
       />
     </DebtsShell>

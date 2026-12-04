@@ -54,12 +54,14 @@ export function DocumentsTabView({
   // Kept while the confirm closes.
   const [deleting, setDeleting] = useState<{ id: string; open: boolean } | null>(null)
 
+  // One toast from "Preparing download…" to the result: the menu has closed, so this shows the wait for the link.
   const download = async (doc: PanelDocument) => {
+    const id = toast.loading('Preparing download…')
     try {
       await onDownload(doc)
-      toast.success('Document has started downloading')
+      toast.success('Document has started downloading', { id })
     } catch {
-      toast.error('Something went wrong. Please try again.')
+      toast.error('Something went wrong. Please try again.', { id })
     }
   }
 

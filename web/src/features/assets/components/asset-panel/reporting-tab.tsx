@@ -31,6 +31,9 @@ export function ReportingTab({ asset, portfolioId }: { asset: AssetItem; portfol
   const changed = !readOnly && !invalid && pct !== asset.ownership_pct
   const fixedByType = !asset.investability_editable
   const locked = readOnly || fixedByType
+  // Which save is running: the classification waits on its own, so ownership's Save isn't affected (and vice versa).
+  const classifying = update.isPending && update.variables?.investability !== undefined
+  const savingShare = update.isPending && update.variables?.ownership_pct !== undefined
   const typeLabel = ASSET_TYPE_LABELS[asset.asset_type] ?? 'asset'
 
   const pickClass = (investability: Investability) =>
@@ -61,14 +64,21 @@ export function ReportingTab({ asset, portfolioId }: { asset: AssetItem; portfol
         <RadioGroup
           value={asset.investability}
           onValueChange={(v) => pickClass(v as Investability)}
-          disabled={locked}
+          disabled={locked || classifying}
+          aria-busy={classifying || undefined}
           aria-label="Asset classification"
           className="gap-4"
         >
           {CLASSES.map((c) => {
             const checked = asset.investability === c.value
             return (
-              <label key={c.value} className={cn('flex items-start gap-2', locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer')}>
+              <label
+                key={c.value}
+                className={cn(
+                  'flex items-start gap-2 transition-opacity',
+                  locked ? 'cursor-not-allowed opacity-60' : classifying ? 'cursor-wait opacity-60' : 'cursor-pointer',
+                )}
+              >
                 <RadioGroupItem value={c.value} className="mt-0.75" />
                 <span className="flex flex-col gap-1">
                   <span className={cn('leading-5.5 transition-colors', checked ? 'text-foreground' : 'text-muted-foreground')}>
@@ -100,7 +110,7 @@ export function ReportingTab({ asset, portfolioId }: { asset: AssetItem; portfol
             />
             {/* Same height and corners as the field; greyed out until the share changes. Viewers get no button. */}
             {!readOnly && (
-              <Button type="submit" size="lg" disabled={!changed} loading={update.isPending} loadingText="Saving…">
+              <Button type="submit" size="lg" disabled={!changed} loading={savingShare} loadingText="Saving…">
                 Save
               </Button>
             )}
