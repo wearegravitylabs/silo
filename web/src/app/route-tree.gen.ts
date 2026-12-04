@@ -18,7 +18,7 @@ import { Route as AuthSignUpRouteImport } from './../routes/_auth/sign-up'
 import { Route as AuthVerifyEmailRouteImport } from './../routes/_auth/verify-email'
 import { Route as DevModalsRouteImport } from './../routes/dev/modals'
 import { Route as DevSiloAiRouteImport } from './../routes/dev/silo-ai'
-import { Route as InviteTokenRouteImport } from './../routes/invite.$token'
+import { Route as JoinTokenRouteImport } from './../routes/join.$token'
 import { Route as OnboardingIndexRouteImport } from './../routes/onboarding/index'
 import { Route as OnboardingInviteRouteImport } from './../routes/onboarding/invite'
 import { Route as OnboardingJoinRouteImport } from './../routes/onboarding/join'
@@ -33,6 +33,7 @@ import { Route as SettingsPartnersRouteImport } from './../routes/settings/partn
 import { Route as SettingsPreferencesRouteImport } from './../routes/settings/preferences'
 import { Route as SettingsProfileRouteImport } from './../routes/settings/profile'
 import { Route as SettingsSecurityRouteImport } from './../routes/settings/security'
+import { Route as ShareTokenRouteImport } from './../routes/share.$token'
 import { Route as PortfolioPortfolioIdAssetsRouteImport } from './../routes/portfolio/$portfolioId/assets'
 import { Route as PortfolioPortfolioIdDashboardRouteImport } from './../routes/portfolio/$portfolioId/dashboard'
 import { Route as PortfolioPortfolioIdDebtsRouteImport } from './../routes/portfolio/$portfolioId/debts'
@@ -85,9 +86,9 @@ const DevSiloAiRoute = DevSiloAiRouteImport.update({
   path: '/dev/silo-ai',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InviteTokenRoute = InviteTokenRouteImport.update({
-  id: '/invite/$token',
-  path: '/invite/$token',
+const JoinTokenRoute = JoinTokenRouteImport.update({
+  id: '/join/$token',
+  path: '/join/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingIndexRoute = OnboardingIndexRouteImport.update({
@@ -161,6 +162,11 @@ const SettingsSecurityRoute = SettingsSecurityRouteImport.update({
   path: '/security',
   getParentRoute: () => SettingsRouteRoute,
 } as any)
+const ShareTokenRoute = ShareTokenRouteImport.update({
+  id: '/share/$token',
+  path: '/share/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PortfolioPortfolioIdAssetsRoute =
   PortfolioPortfolioIdAssetsRouteImport.update({
     id: '/assets',
@@ -213,7 +219,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof AuthVerifyEmailRoute
   '/dev/modals': typeof DevModalsRoute
   '/dev/silo-ai': typeof DevSiloAiRoute
-  '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
   '/onboarding/join': typeof OnboardingJoinRoute
   '/onboarding/portfolio': typeof OnboardingPortfolioRoute
@@ -225,6 +231,7 @@ export interface FileRoutesByFullPath {
   '/settings/preferences': typeof SettingsPreferencesRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/share/$token': typeof ShareTokenRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/portfolio/$portfolioId/assets': typeof PortfolioPortfolioIdAssetsRoute
@@ -243,7 +250,7 @@ export interface FileRoutesByTo {
   '/verify-email': typeof AuthVerifyEmailRoute
   '/dev/modals': typeof DevModalsRoute
   '/dev/silo-ai': typeof DevSiloAiRoute
-  '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
   '/onboarding/join': typeof OnboardingJoinRoute
   '/onboarding/portfolio': typeof OnboardingPortfolioRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/settings/preferences': typeof SettingsPreferencesRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/share/$token': typeof ShareTokenRoute
   '/onboarding': typeof OnboardingIndexRoute
   '/settings': typeof SettingsIndexRoute
   '/portfolio/$portfolioId/assets': typeof PortfolioPortfolioIdAssetsRoute
@@ -277,7 +285,7 @@ export interface FileRoutesById {
   '/_auth/verify-email': typeof AuthVerifyEmailRoute
   '/dev/modals': typeof DevModalsRoute
   '/dev/silo-ai': typeof DevSiloAiRoute
-  '/invite/$token': typeof InviteTokenRoute
+  '/join/$token': typeof JoinTokenRoute
   '/onboarding/invite': typeof OnboardingInviteRoute
   '/onboarding/join': typeof OnboardingJoinRoute
   '/onboarding/portfolio': typeof OnboardingPortfolioRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/settings/preferences': typeof SettingsPreferencesRoute
   '/settings/profile': typeof SettingsProfileRoute
   '/settings/security': typeof SettingsSecurityRoute
+  '/share/$token': typeof ShareTokenRoute
   '/onboarding/': typeof OnboardingIndexRoute
   '/settings/': typeof SettingsIndexRoute
   '/portfolio/$portfolioId/assets': typeof PortfolioPortfolioIdAssetsRoute
@@ -311,7 +320,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dev/modals'
     | '/dev/silo-ai'
-    | '/invite/$token'
+    | '/join/$token'
     | '/onboarding/invite'
     | '/onboarding/join'
     | '/onboarding/portfolio'
@@ -323,6 +332,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/settings/profile'
     | '/settings/security'
+    | '/share/$token'
     | '/onboarding/'
     | '/settings/'
     | '/portfolio/$portfolioId/assets'
@@ -341,7 +351,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/dev/modals'
     | '/dev/silo-ai'
-    | '/invite/$token'
+    | '/join/$token'
     | '/onboarding/invite'
     | '/onboarding/join'
     | '/onboarding/portfolio'
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/settings/profile'
     | '/settings/security'
+    | '/share/$token'
     | '/onboarding'
     | '/settings'
     | '/portfolio/$portfolioId/assets'
@@ -374,7 +385,7 @@ export interface FileRouteTypes {
     | '/_auth/verify-email'
     | '/dev/modals'
     | '/dev/silo-ai'
-    | '/invite/$token'
+    | '/join/$token'
     | '/onboarding/invite'
     | '/onboarding/join'
     | '/onboarding/portfolio'
@@ -386,6 +397,7 @@ export interface FileRouteTypes {
     | '/settings/preferences'
     | '/settings/profile'
     | '/settings/security'
+    | '/share/$token'
     | '/onboarding/'
     | '/settings/'
     | '/portfolio/$portfolioId/assets'
@@ -405,7 +417,8 @@ export interface RootRouteChildren {
   PortfolioPortfolioIdRouteRoute: typeof PortfolioPortfolioIdRouteRouteWithChildren
   DevModalsRoute: typeof DevModalsRoute
   DevSiloAiRoute: typeof DevSiloAiRoute
-  InviteTokenRoute: typeof InviteTokenRoute
+  JoinTokenRoute: typeof JoinTokenRoute
+  ShareTokenRoute: typeof ShareTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -473,11 +486,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevSiloAiRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/invite/$token': {
-      id: '/invite/$token'
-      path: '/invite/$token'
-      fullPath: '/invite/$token'
-      preLoaderRoute: typeof InviteTokenRouteImport
+    '/join/$token': {
+      id: '/join/$token'
+      path: '/join/$token'
+      fullPath: '/join/$token'
+      preLoaderRoute: typeof JoinTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding/': {
@@ -577,6 +590,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/security'
       preLoaderRoute: typeof SettingsSecurityRouteImport
       parentRoute: typeof SettingsRouteRoute
+    }
+    '/share/$token': {
+      id: '/share/$token'
+      path: '/share/$token'
+      fullPath: '/share/$token'
+      preLoaderRoute: typeof ShareTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/portfolio/$portfolioId/assets': {
       id: '/portfolio/$portfolioId/assets'
@@ -726,7 +746,8 @@ const rootRouteChildren: RootRouteChildren = {
   PortfolioPortfolioIdRouteRoute: PortfolioPortfolioIdRouteRouteWithChildren,
   DevModalsRoute: DevModalsRoute,
   DevSiloAiRoute: DevSiloAiRoute,
-  InviteTokenRoute: InviteTokenRoute,
+  JoinTokenRoute: JoinTokenRoute,
+  ShareTokenRoute: ShareTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

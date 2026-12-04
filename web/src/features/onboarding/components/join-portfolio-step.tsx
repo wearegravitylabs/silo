@@ -8,7 +8,6 @@ import { getErrorMessage } from '@/lib/api-client'
 export function JoinPortfolioStep({ token, onRequested }: { token: string; onRequested: () => void }) {
   const invite = useInvite(token)
   const { mutate, isPending, error } = useRequestToJoin()
-  const { owner } = invite
 
   return (
     <div className="flex flex-col gap-6">
@@ -22,8 +21,8 @@ export function JoinPortfolioStep({ token, onRequested }: { token: string; onReq
         <div className="flex min-w-0 flex-col gap-1.5">
           <p className="truncate font-medium text-foreground">{invite.portfolio.name}</p>
           <p className="flex items-center gap-1.5 text-xs leading-5">
-            <MemberAvatar firstName={owner.first_name} lastName={owner.last_name} avatarUrl={owner.avatar_url} />
-            {owner.first_name} is in the portfolio
+            <MemberAvatar name={invite.invitedBy} />
+            {invite.invitedBy.split(' ')[0] || 'The owner'} invited you
           </p>
         </div>
       </section>
@@ -43,15 +42,20 @@ export function JoinPortfolioStep({ token, onRequested }: { token: string; onReq
   )
 }
 
-/** Tiny portfolio-member face: their photo, or initials when they have none. */
-function MemberAvatar({ firstName, lastName, avatarUrl }: { firstName: string; lastName: string; avatarUrl: string | null }) {
-  if (avatarUrl) return <img src={avatarUrl} alt="" className="size-4 shrink-0 rounded-full object-cover" />
+/** Tiny face for whoever sent the link: their initials (the link gives a name only). */
+function MemberAvatar({ name }: { name: string }) {
+  const initials = name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join('')
   return (
     <span
       aria-hidden
-      className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary-dark text-[7px] font-semibold text-white"
+      className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary-dark text-[0.4375rem] font-semibold text-white"
     >
-      {`${firstName[0] ?? ''}${lastName[0] ?? ''}`.toUpperCase()}
+      {initials.toUpperCase()}
     </span>
   )
 }

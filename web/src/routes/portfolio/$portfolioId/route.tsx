@@ -4,7 +4,7 @@ import { ConnectionBanner } from '@/components/connection-banner'
 import { ReadOnly } from '@/components/read-only'
 import { meQuery, useMe } from '@/features/account'
 import { portfoliosQuery } from '@/features/portfolios'
-import { myAccessQuery, type SectionKey } from '@/features/sharing'
+import { InvitesBanner, myAccessQuery, type SectionKey } from '@/features/sharing'
 import { SiloAiPanel } from '@/features/silo-ai'
 import { MainPanel } from '@/routes/-components/main-panel'
 import { requireUser } from '@/routes/-guards'
@@ -47,6 +47,7 @@ export const Route = createFileRoute('/portfolio/$portfolioId')({
 
 function PortfolioLayout() {
   const { portfolioId } = Route.useParams()
+  const navigate = Route.useNavigate()
   const { data: me } = useMe()
   const { data: access } = useQuery({ ...myAccessQuery(portfolioId, me?.id ?? ''), enabled: !!me })
   const pages = pagesFor(access?.sections)
@@ -58,7 +59,8 @@ function PortfolioLayout() {
       <div className="flex min-h-dvh bg-surface">
         <Sidebar portfolioId={portfolioId} pages={pages} />
         <MainPanel>
-          <Topbar portfolioId={portfolioId} />
+          <Topbar portfolioId={portfolioId} canShare={access?.role === 'owner'} />
+          <InvitesBanner onOpen={(id) => navigate({ to: '/portfolio/$portfolioId/dashboard', params: { portfolioId: id } })} />
           <ConnectionBanner className="pb-3" />
           <div className="flex min-h-0 flex-1">
             <div className="relative flex min-w-0 flex-1 flex-col">

@@ -17,3 +17,4 @@ export {
   useExportAssets,
 } from './queries'
 export type { AssetItem } from './types'
+export { toAssetItem } from './api'

@@ -95,3 +95,140 @@ export const revokeMember = async (portfolioId: string, memberId: string) => {
   await api(`${membersPath(portfolioId)}/${memberId}`, { method: 'DELETE' })
   return null
 }
+
+// ─── Invites waiting for you ─────────────────────────────────────────────────
+
+/** An email invite to someone else's portfolio, waiting for the signed-in user to accept or decline. */
+export interface MyInvite {
+  portfolioId: string
+  portfolioName: string
+  imageUrl: string | null
+  /** The inviter's name */
+  invitedBy: string
+  role: AccessRole
+  sections: SectionKey[]
+}
+
+interface ApiInvitePreview {
+  portfolio_id: string
+  portfolio_name: string
+  image_url: string | null
+  invited_by: string
+  role: ApiMember['role']
+  sections?: SectionKey[] | null
+}
+
+export const listMyInvites = async (): Promise<MyInvite[]> =>
+  ((await api<ApiInvitePreview[] | null>('/users/me/invites')) ?? []).map((i) => ({
+    portfolioId: i.portfolio_id,
+    portfolioName: i.portfolio_name,
+    imageUrl: i.image_url,
+    invitedBy: i.invited_by,
+    role: i.role === 'editor' ? 'partner' : 'viewer',
+    sections: i.sections ?? [],
+  }))
+
+export const acceptInvite = async (portfolioId: string) => {
+  await api(`/users/me/invites/${portfolioId}/accept`, { method: 'POST' })
+  return null
+}
+
+export const declineInvite = async (portfolioId: string) => {
+  await api(`/users/me/invites/${portfolioId}/decline`, { method: 'POST' })
+  return null
+}
+
+// ─── Requests to join (through the invite link) ──────────────────────────────
+
+/** Someone who asked to join through the invite link; the owner approves (they get the link's role) or declines. */
+export interface AccessRequest {
+  id: string
+  /** Unset until they finish their profile */
+  name?: string
+  email: string
+  avatarUrl: string | null
+  role: AccessRole
+}
+
+interface ApiAccessRequest {
+  id: string
+  role: ApiMember['role']
+  user?: { email: string; first_name?: string | null; last_name?: string | null; avatar_url?: string | null } | null
+}
+
+const requestsPath = (portfolioId: string) => `/portfolios/${portfolioId}/access-requests`
+
+export const listAccessRequests = async (portfolioId: string): Promise<AccessRequest[]> =>
+  ((await api<ApiAccessRequest[] | null>(requestsPath(portfolioId))) ?? []).map((r) => ({
+    id: r.id,
+    name: [r.user?.first_name, r.user?.last_name].filter(Boolean).join(' ') || undefined,
+    email: r.user?.email ?? '',
+    avatarUrl: r.user?.avatar_url || null,
+    role: r.role === 'editor' ? 'partner' : 'viewer',
+  }))
+
+/** Lets them in with the link's role and the API's default sections (everything but the vault). */
+export const approveAccessRequest = async (portfolioId: string, requestId: string) => {
+  await api(`${requestsPath(portfolioId)}/${requestId}/approve`, { method: 'POST' })
+  return null
+}
+
+export const declineAccessRequest = async (portfolioId: string, requestId: string) => {
+  await api(`${requestsPath(portfolioId)}/${requestId}/decline`, { method: 'POST' })
+  return null
+}
+
+// ─── Public read-only link ───────────────────────────────────────────────────
+
+/** Sections a public link can show (never the vault; Insights has no public view). */
+export const PUBLIC_SECTIONS = ['dashboard', 'assets', 'debts', 'projections'] as const satisfies readonly SectionKey[]
+export type PublicSection = (typeof PUBLIC_SECTIONS)[number]
+
+export interface PublicLink {
+  url: string
+  sections: PublicSection[]
+}
+
+const publicLinkPath = (portfolioId: string) => `/portfolios/${portfolioId}/public-link`
+
+/** The portfolio's public link, or null when it has none. */
+export const getPublicLink = async (portfolioId: string) => (await api<PublicLink | null>(publicLinkPath(portfolioId))) ?? null
+
+/**
+ * Makes a public link for these sections, replacing the old one (whose address stops working). Rejects with
+ * PUBLIC_LINKS_DISABLED while the owner has "viewers must sign up" on.
+ */
+export const createPublicLink = (portfolioId: string, sections: PublicSection[]) =>
+  api<PublicLink>(publicLinkPath(portfolioId), { method: 'POST', body: { sections } })
+
+export const revokePublicLink = async (portfolioId: string) => {
+  await api(publicLinkPath(portfolioId), { method: 'DELETE' })
+  return null
+}
+
+/**
+ * What a public link shows, for anyone. Each section's data is the API's own shape (an asset, a debt, a scenario and
+ * its 10-year chart); the page maps it with each feature's mapper. A section without data is left out.
+ */
+export interface PublicView {
+  portfolio_name: string
+  image_url: string | null
+  currency: string
+  sections: PublicSection[]
+  dashboard?: {
+    net_worth: {
+      total: number
+      assets: number
+      debts: number
+      currency: string
+      change_amount: number | null
+      change_pct: number | null
+    }
+  }
+  assets?: unknown[]
+  debts?: unknown[]
+  projections?: unknown[]
+  projection_charts?: unknown[]
+}
+
+export const getPublicView = (token: string) => api<PublicView>(`/public/${token}`)

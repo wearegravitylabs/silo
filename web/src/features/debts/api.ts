@@ -38,7 +38,8 @@ type ApiDebt = Omit<Debt, 'folder_id' | 'change_pct_1m' | 'needs_attention' | 'i
   payoff_date?: string | null
 }
 
-const toDebt = (d: ApiDebt): Debt => ({
+/** A debt from the API's shape (also what a public link sends). */
+export const toDebt = (d: ApiDebt): Debt => ({
   ...d,
   folder_id: fromApiFolderId(d.folder_id),
   frequency: d.frequency ?? '',

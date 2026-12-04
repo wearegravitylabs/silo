@@ -31,6 +31,8 @@ export function AssetRowMenu({
   onDelete?: () => void
 }) {
   const readOnly = useReadOnly()
+  // Look-only with nothing to view (a public link): no menu at all.
+  if (readOnly && !onView) return null
   return (
     <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>

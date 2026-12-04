@@ -7,7 +7,7 @@ export { RulesTable } from './components/rules-table'
 export { SlotDialog } from './components/slot-dialog'
 export { ScenarioTabs } from './components/scenario-tabs'
 export { TimestampGrid } from './components/timestamp-grid'
-export { newRule } from './api'
+export { newRule, toProjectionChart, toScenario } from './api'
 export { DEFAULT_HORIZON, projectionMoney, ruleOptions, SCENARIO_SWATCHES, TIMESTAMPS, type RuleOption } from './constants'
 export { slotsOf } from './templates'
 export {

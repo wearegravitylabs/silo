@@ -30,5 +30,8 @@ export type UpdatePortfolioInput = Partial<CreatePortfolioInput>
 export interface Invitation {
   token: string
   portfolio: Pick<Portfolio, 'id' | 'name' | 'image_url'>
-  owner: { first_name: string; last_name: string; avatar_url: string | null }
+  /** The name of whoever made the link */
+  invitedBy: string
+  /** What joining gives (the owner can change it when approving) */
+  role: 'partner' | 'viewer'
 }
