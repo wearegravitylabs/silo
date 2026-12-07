@@ -15864,6 +15864,99 @@
           ]
         },
         {
+          "name": "Revoke invite",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/portfolios/{{portfolioID}}/members/{{memberUserID}}/invite",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "portfolios",
+                "{{portfolioID}}",
+                "members",
+                "{{memberUserID}}",
+                "invite"
+              ]
+            },
+            "description": "Requires portfolio **owner**. Cancels an email invite the person hasn't accepted yet: the invite disappears from their `GET /users/me/invites`. Only `invited` members — 404 for active members (remove those with `DELETE /portfolios/:portfolioID/members/:userID`)."
+          },
+          "response": [
+            {
+              "name": "200 · Revoked",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/portfolios/{{portfolioID}}/members/{{memberUserID}}/invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "portfolios",
+                    "{{portfolioID}}",
+                    "members",
+                    "{{memberUserID}}",
+                    "invite"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-Id",
+                  "value": "6f1c2b7e-3a9d-4c51-8e2f-0b7a4d9c1e35"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"code\": 200,\n  \"data\": null,\n  \"message\": \"invite revoked\",\n  \"error\": null\n}"
+            },
+            {
+              "name": "404 · Not an open invite",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/portfolios/{{portfolioID}}/members/{{memberUserID}}/invite",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "portfolios",
+                    "{{portfolioID}}",
+                    "members",
+                    "{{memberUserID}}",
+                    "invite"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-Id",
+                  "value": "6f1c2b7e-3a9d-4c51-8e2f-0b7a4d9c1e35"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"code\": 404,\n  \"data\": null,\n  \"message\": \"an error has occurred\",\n  \"error\": {\n    \"id\": \"6f1c2b7e-3a9d-4c51-8e2f-0b7a4d9c1e35\",\n    \"service\": \"sharing\",\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"We couldn't find that item in this portfolio.\"\n  }\n}"
+            }
+          ]
+        },
+        {
           "name": "Leave portfolio",
           "request": {
             "method": "POST",
@@ -17015,6 +17108,117 @@
         }
       ],
       "description": "Who can see a portfolio, and how they get in. The app calls the `editor` role **Partner**.\n\n- **Email invite** (Portfolios → Invite member): the person shows as `invited` and sees nothing until they accept (**My invites** → **Accept invite**). People without an account sign up first with that email.\n- **Invite link**: anyone with it can ask to join; an owner approves or declines.\n- **Sections**: a member opens only their `sections` (`dashboard`, `insights`, `assets`, `debts`, `vault`, `projections`); default everything but `vault`. Owners open everything. Others get 403 `SECTION_NOT_ALLOWED`.\n- **Public link**: read-only, chosen sections (never the vault), no account needed. Off while the owner's `settings.security.viewers_must_sign_up` is true (403 `PUBLIC_LINKS_DISABLED`).\n\nOwner-only: change members, resend, invite link, access requests, public link."
+    },
+    {
+      "name": "Activity",
+      "description": "What happened in a portfolio, newest first.",
+      "item": [
+        {
+          "name": "List activity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/portfolios/{{portfolioID}}/activity?limit=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "portfolios",
+                "{{portfolioID}}",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Any member. The portfolio's activity, newest first.\n\n**Query** — `limit` (1–100, default 20); `before` (the `next_cursor` from the previous page); `section` (`assets`, `debts`, `vault` or `members`).\n\n**Who sees what** — owners see everything. Other members see events for the sections they can open, plus `members` events (who was invited, joined, left or was removed). Asking for a section you can't open returns an empty list.\n\n**Event types** (`type`, with what `data` holds):\n- `asset_created` — asset_id, name, asset_type\n- `asset_revalued` — asset_id, name, currency, old_price, new_price\n- `asset_deleted` — asset_id, name\n- `lot_added` — asset_id, name, quantity\n- `asset_sold` — asset_id, name, quantity\n- `cash_flow_added` — asset_id, name, flow_type, category, amount, currency\n- `note_added` — asset_id or debt_id, name, title\n- `debt_created`, `debt_deleted` — debt_id, name\n- `vault_file_added`, `vault_file_deleted` — document_id, file_name\n- `member_invited`, `member_joined` — user_id, name, role\n- `invite_revoked`, `member_left`, `member_removed` — user_id, name\n\nNames and amounts are as they were at the time. `actor` is null for the system or a deleted account. `source` is `user`, `silo_ai` (approved from Silo AI chat, cloud only) or `system`."
+          },
+          "response": [
+            {
+              "name": "200 · Feed",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/portfolios/{{portfolioID}}/activity?limit=20",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "portfolios",
+                    "{{portfolioID}}",
+                    "activity"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "20"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-Id",
+                  "value": "6f1c2b7e-3a9d-4c51-8e2f-0b7a4d9c1e35"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"code\": 200,\n  \"data\": {\n    \"events\": [\n      {\n        \"id\": \"7d0a51c2-5b8e-4f1e-9a43-2f6e0c9b1d84\",\n        \"portfolio_id\": \"{{portfolioID}}\",\n        \"source\": \"user\",\n        \"type\": \"asset_revalued\",\n        \"section\": \"assets\",\n        \"data\": {\n          \"asset_id\": \"0f6b2a7e-1c3d-4e5f-8a9b-0c1d2e3f4a5b\",\n          \"name\": \"Lagos flat\",\n          \"currency\": \"NGN\",\n          \"old_price\": 100000000,\n          \"new_price\": 120000000\n        },\n        \"created_at\": \"2026-12-07T21:36:01.114220Z\",\n        \"actor\": {\n          \"id\": \"5c3e2d1f-0a9b-4c8d-7e6f-5a4b3c2d1e0f\",\n          \"first_name\": \"Ada\",\n          \"last_name\": \"Obi\",\n          \"avatar_url\": null\n        }\n      },\n      {\n        \"id\": \"3b9f8e7d-6c5b-4a39-8281-7f6e5d4c3b2a\",\n        \"portfolio_id\": \"{{portfolioID}}\",\n        \"source\": \"user\",\n        \"type\": \"member_joined\",\n        \"section\": \"members\",\n        \"data\": {\n          \"user_id\": \"9a8b7c6d-5e4f-4a3b-2c1d-0e9f8a7b6c5d\",\n          \"name\": \"Bola Ade\",\n          \"role\": \"viewer\"\n        },\n        \"created_at\": \"2026-12-07T21:35:40.902117Z\",\n        \"actor\": {\n          \"id\": \"9a8b7c6d-5e4f-4a3b-2c1d-0e9f8a7b6c5d\",\n          \"first_name\": \"Bola\",\n          \"last_name\": \"Ade\",\n          \"avatar_url\": null\n        }\n      }\n    ],\n    \"next_cursor\": \"3b9f8e7d-6c5b-4a39-8281-7f6e5d4c3b2a\"\n  },\n  \"message\": \"activity\",\n  \"error\": null\n}"
+            },
+            {
+              "name": "400 · Bad cursor or section",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/portfolios/{{portfolioID}}/activity?section=projections",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "portfolios",
+                    "{{portfolioID}}",
+                    "activity"
+                  ],
+                  "query": [
+                    {
+                      "key": "section",
+                      "value": "projections"
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                },
+                {
+                  "key": "X-Request-Id",
+                  "value": "6f1c2b7e-3a9d-4c51-8e2f-0b7a4d9c1e35"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"code\": 400,\n  \"data\": null,\n  \"message\": \"an error has occurred\",\n  \"error\": {\n    \"id\": \"6f1c2b7e-3a9d-4c51-8e2f-0b7a4d9c1e35\",\n    \"service\": \"activity\",\n    \"code\": \"INVALID_REQUEST\",\n    \"message\": \"The request is missing required fields or contains invalid data. Please check and try again.\"\n  }\n}"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

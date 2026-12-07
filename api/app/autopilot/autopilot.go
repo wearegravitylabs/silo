@@ -188,13 +188,36 @@ func (s *service) RunDue(ctx context.Context) error {
 
 	log.Info().Int("count", len(rules)).Msg("executing due autopilot rules")
 
+	active := s.dp.ActiveFilter()
 	for _, rule := range rules {
+		if !active(ctx, rule.PortfolioID) {
+			// The plan has lapsed (cloud). Move the rule on to its next date
+			// without running it: when the plan is renewed it carries on from
+			// there, and the missed runs are not made up.
+			if err := s.skipRule(ctx, rule); err != nil {
+				log.Error().Err(err).Str("rule_id", rule.ID.String()).Msg("autopilot rule skip failed")
+			}
+			continue
+		}
 		if err := s.executeRule(ctx, rule); err != nil {
 			log.Error().Err(err).Str("rule_id", rule.ID.String()).Msg("autopilot rule execution failed")
 			// Non-fatal — continue with remaining rules.
 		}
 	}
 	return nil
+}
+
+// skipRule advances a rule's schedule without running it.
+func (s *service) skipRule(ctx context.Context, rule model.AutopilotRule) error {
+	now := time.Now().UTC()
+	next := advanceDate(now, rule.Frequency)
+	rule.NextRunAt = &next
+	if rule.EndDate != nil && next.After(*rule.EndDate) {
+		rule.IsActive = false
+	}
+	rule.UpdatedAt = now
+	_, err := s.dp.AutopilotStore.UpdateRule(ctx, rule)
+	return err
 }
 
 func (s *service) executeRule(ctx context.Context, rule model.AutopilotRule) error {

@@ -48,7 +48,7 @@ type AmortizationEntry struct {
 type service struct{ dp app.Dependency }
 
 // New returns a Debt service.
-func New(dp app.Dependency) Debt { return &service{dp: dp} }
+func New(dp app.Dependency) Debt { return withActivity(&service{dp: dp}, dp) }
 
 // Create validates and persists a new debt.
 func (s *service) Create(ctx context.Context, portfolioID uuid.UUID, req model.CreateDebtRequest) (model.Debt, error) {

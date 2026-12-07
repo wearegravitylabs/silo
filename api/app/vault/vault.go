@@ -64,7 +64,7 @@ type Vault interface {
 type service struct{ dp app.Dependency }
 
 // New returns a Vault service.
-func New(dp app.Dependency) Vault { return &service{dp: dp} }
+func New(dp app.Dependency) Vault { return withActivity(&service{dp: dp}, dp) }
 
 // ─── Documents ───────────────────────────────────────────────────────────────
 

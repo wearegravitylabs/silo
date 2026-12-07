@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/wearegravitylabs/silo/api/api/activity"
 	"github.com/wearegravitylabs/silo/api/api/asset"
 	"github.com/wearegravitylabs/silo/api/api/auth"
 	"github.com/wearegravitylabs/silo/api/api/autopilot"
@@ -22,6 +23,7 @@ import (
 	apiUpload "github.com/wearegravitylabs/silo/api/api/upload"
 	"github.com/wearegravitylabs/silo/api/api/user"
 	"github.com/wearegravitylabs/silo/api/api/vault"
+	appActivity "github.com/wearegravitylabs/silo/api/app/activity"
 	appAsset "github.com/wearegravitylabs/silo/api/app/asset"
 	appAuth "github.com/wearegravitylabs/silo/api/app/auth"
 	appAutopilot "github.com/wearegravitylabs/silo/api/app/autopilot"
@@ -70,6 +72,7 @@ type Handler struct {
 	objectStore       objectStorage.ObjectStorage
 	exchangeRateStore store.ExchangeRateDatabase
 	stockSvc          appStock.Stock
+	activitySvc       appActivity.Activity
 
 	// onboardedMiddleware runs on every route in the "onboarded" tier, after
 	// RequireAuth/RequireOnboarded and before each domain's own role checks.
@@ -101,6 +104,7 @@ func New(
 	objStore objectStorage.ObjectStorage,
 	exchangeRateStore store.ExchangeRateDatabase,
 	stockSvc appStock.Stock,
+	activitySvc appActivity.Activity,
 	onboardedMiddleware ...gin.HandlerFunc,
 ) *Handler {
 	return &Handler{
@@ -112,6 +116,7 @@ func New(
 		projectionSvc: projectionSvc, dashboardSvc: dashboardSvc, objectStore: objStore,
 		exchangeRateStore:   exchangeRateStore,
 		stockSvc:            stockSvc,
+		activitySvc:         activitySvc,
 		onboardedMiddleware: onboardedMiddleware,
 	}
 }
@@ -153,6 +158,7 @@ func (h *Handler) Build() {
 	snapshot.New(onboarded, h.snapshotSvc, h.mid)
 	vault.New(onboarded, h.vaultSvc, h.mid)
 	insight.New(onboarded, h.insightSvc, h.mid)
+	activity.New(onboarded, h.activitySvc, h.mid)
 	if sharingSvc, ok := h.portfolioSvc.(appPortfolio.Sharing); ok {
 		sharing.New(v1, verified, onboarded, sharingSvc, sharing.Views{
 			Dashboard: h.dashboardSvc, Assets: h.assetSvc, Debts: h.debtSvc, Projection: h.projectionSvc,

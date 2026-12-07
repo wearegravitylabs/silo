@@ -35,7 +35,7 @@ type Note interface {
 type service struct{ dp app.Dependency }
 
 // New returns a Note service.
-func New(dp app.Dependency) Note { return &service{dp: dp} }
+func New(dp app.Dependency) Note { return withActivity(&service{dp: dp}, dp) }
 
 // AddToAsset creates a note and attaches it to an asset.
 func (s *service) AddToAsset(ctx context.Context, assetID, callerID uuid.UUID, portfolioID uuid.UUID, req model.CreateNoteRequest) (model.AssetNote, error) {

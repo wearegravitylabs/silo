@@ -53,6 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vault password per portfolio for browser-side encryption: status, set, unlock (5 wrong tries lock it for 15 minutes), change with the emailed code; the server stores only the wrapped key, salt, KDF and a verifier hash
 - Vault files record whether and how they were encrypted; `PUT /vault/documents/:id/file` replaces a file (e.g. with its encrypted version)
 - Insight routes call the `Insight` service (silo-cloud plugs in its AI one); the card has a title, sections and highlights
+- Activity feed: `GET /portfolios/:id/activity?limit=&before=&section=` lists what happened in a portfolio, newest first, with who did it — assets added, revalued, sold or deleted, purchases, cash flows, notes, debts, vault files, and members invited, joined, left or removed. Members only see events for the sections they can open (plus member changes); `source` is `user`, `silo_ai` (a change approved from the cloud's AI chat) or `system`
+- `DELETE /portfolios/:id/members/:userID/invite` revokes an email invite that hasn't been accepted (owner only)
+- `RefreshPortfolioPrices` on the asset service refreshes stock prices for chosen portfolios at once
+- `PortfolioActive` hook on `app.Dependency`: the daily price refresh and autopilot skip portfolios it reports inactive (unset = all active; silo-cloud skips lapsed plans). A skipped autopilot rule moves to its next date and the missed run is not made up
 
 ### Changed
 

@@ -67,6 +67,8 @@ type Asset interface {
 	// every portfolio from the market data provider and records a value-history
 	// point for each. Run daily by the scheduler; a no-op without a provider.
 	RefreshAllPrices(ctx context.Context) error
+	// RefreshPortfolioPrices refreshes stock prices in these portfolios now.
+	RefreshPortfolioPrices(ctx context.Context, portfolioIDs []uuid.UUID) error
 
 	// ── Cash flows ────────────────────────────────────────────────────────────
 
@@ -86,7 +88,7 @@ type Asset interface {
 type service struct{ dp app.Dependency }
 
 // New returns an Asset service.
-func New(dp app.Dependency) Asset { return &service{dp: dp} }
+func New(dp app.Dependency) Asset { return withActivity(&service{dp: dp}, dp) }
 
 // SearchTicker searches for tickers matching the query.
 // tickerType: "stock" → Yahoo Finance only, "crypto" → CoinGecko only, "" → both in parallel.
@@ -1118,6 +1120,53 @@ func (s *service) RefreshAllPrices(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
+	// Portfolios whose plan has lapsed (cloud) wait until it is renewed.
+	active := s.dp.ActiveFilter()
+	kept := all[:0]
+	skipped := 0
+	for _, a := range all {
+		if active(ctx, a.PortfolioID) {
+			kept = append(kept, a)
+		} else {
+			skipped++
+		}
+	}
+	if skipped > 0 {
+		log.Info().Int("skipped", skipped).Msg("skipping assets in inactive portfolios")
+	}
+	return s.refreshPrices(ctx, kept)
+}
+
+// RefreshPortfolioPrices refreshes the stock prices in the given portfolios
+// now, rather than waiting for the daily run. silo-cloud calls it when a
+// lapsed plan is renewed.
+func (s *service) RefreshPortfolioPrices(ctx context.Context, portfolioIDs []uuid.UUID) error {
+	if s.dp.Stocks == nil || len(portfolioIDs) == 0 {
+		return nil
+	}
+	want := make(map[uuid.UUID]bool, len(portfolioIDs))
+	for _, id := range portfolioIDs {
+		want[id] = true
+	}
+	all, err := s.dp.AssetStore.ListAssetsWithTickers(ctx)
+	if err != nil {
+		return err
+	}
+	var mine []model.Asset
+	for _, a := range all {
+		if want[a.PortfolioID] {
+			mine = append(mine, a)
+		}
+	}
+	return s.refreshPrices(ctx, mine)
+}
+
+// refreshPrices prices every stock_ticker asset in all from the market feed.
+func (s *service) refreshPrices(ctx context.Context, all []model.Asset) error {
+	log := siloLogger.FromCtx(ctx).With().
+		Str(siloLogger.LogStrKeyMethod, "asset.refreshPrices").
+		Logger()
 
 	byCountry := map[stocks.Country][]model.Asset{}
 	for _, a := range all {

@@ -16,6 +16,7 @@ import (
 
 	"github.com/wearegravitylabs/silo/api/api"
 	"github.com/wearegravitylabs/silo/api/app"
+	appActivity "github.com/wearegravitylabs/silo/api/app/activity"
 	appAsset "github.com/wearegravitylabs/silo/api/app/asset"
 	appAuth "github.com/wearegravitylabs/silo/api/app/auth"
 	appAutopilot "github.com/wearegravitylabs/silo/api/app/autopilot"
@@ -150,6 +151,7 @@ func main() {
 		folderSvc, documentSvc, noteSvc, projectionSvc, dashboardSvc, dp.ObjectStorage,
 		dp.ExchangeRateStore,
 		stockSvc,
+		appActivity.New(dp),
 	)
 	handler.Build()
 

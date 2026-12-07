@@ -50,6 +50,7 @@ type Dependency struct {
 	ExchangeRateStore    store.ExchangeRateDatabase
 	ConfirmationStore    store.ConfirmationDatabase
 	SharingStore         store.SharingDatabase
+	ActivityStore        store.ActivityDatabase
 
 	// Storage bucket names (read from env, used by services that handle file I/O)
 	StoragePublicBucket  string
@@ -71,6 +72,29 @@ type Dependency struct {
 	// outside the OSS tables (silo-cloud cancels the Stripe subscription and
 	// drops OAuth links here). Errors are logged; they don't undo the delete.
 	OnAccountDeleted []func(ctx context.Context, userID uuid.UUID) error
+
+	// PortfolioActive reports whether a portfolio's daily jobs (price refresh,
+	// autopilot) should run. Nil means every portfolio is active, which is the
+	// open-source default; silo-cloud skips portfolios whose owner's plan has
+	// lapsed.
+	PortfolioActive func(ctx context.Context, portfolioID uuid.UUID) bool
+}
+
+// ActiveFilter returns a per-run memo of PortfolioActive, so a job asks once
+// per portfolio rather than once per asset or rule.
+func (d Dependency) ActiveFilter() func(ctx context.Context, portfolioID uuid.UUID) bool {
+	if d.PortfolioActive == nil {
+		return func(context.Context, uuid.UUID) bool { return true }
+	}
+	seen := map[uuid.UUID]bool{}
+	return func(ctx context.Context, portfolioID uuid.UUID) bool {
+		active, ok := seen[portfolioID]
+		if !ok {
+			active = d.PortfolioActive(ctx, portfolioID)
+			seen[portfolioID] = active
+		}
+		return active
+	}
 }
 
 // InitDp builds and returns a fully wired Dependency using the given store and env.
@@ -131,6 +155,7 @@ func InitDp(ctx context.Context, s *store.Store, env *environment.Env) Dependenc
 		ExchangeRateStore:    store.NewExchangeRateStore(s),
 		ConfirmationStore:    store.NewConfirmationStore(s),
 		SharingStore:         store.NewSharingStore(s),
+		ActivityStore:        store.NewActivityStore(s),
 
 		StoragePublicBucket:  env.GetWithDefault(modelEnv.StorageBucket, "silo"),
 		StoragePrivateBucket: env.GetWithDefault(modelEnv.StoragePrivateBucket, env.GetWithDefault(modelEnv.StorageBucket, "silo")+"-docs"),

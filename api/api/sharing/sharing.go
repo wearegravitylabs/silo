@@ -56,6 +56,7 @@ func New(public, verified, onboarded *gin.RouterGroup, svc appPortfolio.Sharing,
 	owner := p.Group("", mid.RequirePortfolioOwner())
 	owner.PATCH("/members/:userID", h.updateMember)
 	owner.POST("/members/:userID/resend", h.resendInvite)
+	owner.DELETE("/members/:userID/invite", h.revokeInvite)
 	owner.GET("/invite-link", h.getInviteLink)
 	owner.POST("/invite-link", h.createInviteLink)
 	owner.DELETE("/invite-link", h.revokeInviteLink)
@@ -86,6 +87,11 @@ func (h *handler) updateMember(c *gin.Context) {
 func (h *handler) resendInvite(c *gin.Context) {
 	err := h.svc.ResendInvite(c.Request.Context(), id(c, "portfolioID"), caller(c), id(c, "userID"))
 	respond(c, "invite sent", nil, err)
+}
+
+func (h *handler) revokeInvite(c *gin.Context) {
+	err := h.svc.RevokeInvite(c.Request.Context(), id(c, "portfolioID"), id(c, "userID"))
+	respond(c, "invite revoked", nil, err)
 }
 
 func (h *handler) leave(c *gin.Context) {

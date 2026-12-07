@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/wearegravitylabs/silo/api/app"
+	"github.com/wearegravitylabs/silo/api/app/activity"
 	siloErrors "github.com/wearegravitylabs/silo/api/errors"
 	"github.com/wearegravitylabs/silo/api/model"
 	modelEnv "github.com/wearegravitylabs/silo/api/model/env"
@@ -24,6 +25,8 @@ type Sharing interface {
 	ListMembers(ctx context.Context, portfolioID uuid.UUID) ([]model.PortfolioMember, error)
 	UpdateMember(ctx context.Context, portfolioID, targetUserID uuid.UUID, req model.UpdateMemberRequest) (model.PortfolioMember, error)
 	ResendInvite(ctx context.Context, portfolioID, callerID, targetUserID uuid.UUID) error
+	// RevokeInvite cancels an email invite that hasn't been accepted yet.
+	RevokeInvite(ctx context.Context, portfolioID, targetUserID uuid.UUID) error
 	Leave(ctx context.Context, portfolioID, userID uuid.UUID) error
 
 	ListMyInvites(ctx context.Context, userID uuid.UUID) ([]model.InvitePreview, error)
@@ -93,6 +96,20 @@ func (s *service) ResendInvite(ctx context.Context, portfolioID, callerID, targe
 	return s.sendInvite(ctx, portfolioID, callerID, member)
 }
 
+// RevokeInvite cancels an email invite the person hasn't accepted yet. It only
+// touches invited rows: an active member is removed with DELETE /members/:userID.
+func (s *service) RevokeInvite(ctx context.Context, portfolioID, targetUserID uuid.UUID) error {
+	member, err := s.dp.PortfolioStore.GetMembership(ctx, portfolioID, targetUserID)
+	if err != nil || member.Status != model.MemberStatusInvited {
+		return siloErrors.ErrNotFound
+	}
+	if err := s.dp.PortfolioStore.RemoveMember(ctx, portfolioID, targetUserID); err != nil {
+		return err
+	}
+	s.recordMember(ctx, portfolioID, targetUserID, model.ActivityInviteRevoked, nil)
+	return nil
+}
+
 // Leave removes the caller from a portfolio. The last owner can't leave.
 func (s *service) Leave(ctx context.Context, portfolioID, userID uuid.UUID) error {
 	member, err := s.dp.PortfolioStore.GetMember(ctx, portfolioID, userID)
@@ -104,7 +121,11 @@ func (s *service) Leave(ctx context.Context, portfolioID, userID uuid.UUID) erro
 			return siloErrors.ErrLastOwner
 		}
 	}
-	return s.dp.PortfolioStore.RemoveMember(ctx, portfolioID, userID)
+	if err := s.dp.PortfolioStore.RemoveMember(ctx, portfolioID, userID); err != nil {
+		return err
+	}
+	s.recordMember(ctx, portfolioID, userID, model.ActivityMemberLeft, nil)
+	return nil
 }
 
 // ─── Email invites ───────────────────────────────────────────────────────────
@@ -164,6 +185,7 @@ func (s *service) AcceptInvite(ctx context.Context, portfolioID, userID uuid.UUI
 		log := siloLogger.FromCtx(ctx)
 		log.Error().Err(err).Msg("failed to increment portfolio_count")
 	}
+	s.recordMember(ctx, portfolioID, userID, model.ActivityMemberJoined, model.JSONB{"role": member.Role})
 	return nil
 }
 
@@ -302,6 +324,7 @@ func (s *service) ApproveAccessRequest(ctx context.Context, portfolioID, request
 	if err := s.dp.SharingStore.UpdateAccessRequest(ctx, req); err != nil {
 		return model.PortfolioMember{}, err
 	}
+	s.recordMember(ctx, portfolioID, req.UserID, model.ActivityMemberJoined, model.JSONB{"role": role})
 	if req.User != nil {
 		p, _ := s.dp.PortfolioStore.GetPortfolio(ctx, portfolioID)
 		_ = s.dp.EmailingService.SendEmail(ctx, messagingModel.EmailPayload{
@@ -403,6 +426,15 @@ func (s *service) viewersMustSignUp(ctx context.Context, p model.Portfolio) bool
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 // nameOf is a user's name for emails and invite cards, or their email.
+// recordMember adds a change to who is in the portfolio to its activity feed.
+func (s *service) recordMember(ctx context.Context, portfolioID, userID uuid.UUID, kind model.ActivityType, extra model.JSONB) {
+	data := model.JSONB{"user_id": userID.String(), "name": s.nameOf(ctx, userID)}
+	for k, v := range extra {
+		data[k] = v
+	}
+	activity.Record(ctx, s.dp.ActivityStore, portfolioID, kind, model.SectionMembers, data)
+}
+
 func (s *service) nameOf(ctx context.Context, userID uuid.UUID) string {
 	u, err := s.dp.UserStore.GetUserByID(ctx, userID)
 	if err != nil {

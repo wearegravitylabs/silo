@@ -245,6 +245,7 @@ func (s *service) AddMember(ctx context.Context, portfolioID, callerID uuid.UUID
 	}
 	// The invite stands even if the email fails; the owner can resend it.
 	_ = s.sendInvite(ctx, portfolioID, callerID, member)
+	s.recordMember(ctx, portfolioID, invitee.ID, model.ActivityMemberInvited, model.JSONB{"role": req.Role})
 
 	log.Info().
 		Str("portfolio_id", portfolioID.String()).
@@ -275,5 +276,9 @@ func (s *service) RemoveMember(ctx context.Context, portfolioID, callerID, targe
 		}
 	}
 
-	return s.dp.PortfolioStore.RemoveMember(ctx, portfolioID, targetUserID)
+	if err := s.dp.PortfolioStore.RemoveMember(ctx, portfolioID, targetUserID); err != nil {
+		return err
+	}
+	s.recordMember(ctx, portfolioID, targetUserID, model.ActivityMemberRemoved, nil)
+	return nil
 }
