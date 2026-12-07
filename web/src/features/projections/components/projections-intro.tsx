@@ -3,7 +3,7 @@ import { BannerStep } from '@/components/step-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
-/** First visit: what projections are, with the default scenario ready. Either button closes it (Create is TODO). */
+/** First visit: what projections are, with the default scenario ready. Either button closes it; Create then opens the new-scenario dialog. */
 export function ProjectionsIntro({
   open,
   onOpenChange,

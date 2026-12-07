@@ -5,6 +5,7 @@ import { PlusCircleIcon } from '@/components/icons'
 import { LineChart } from '@/components/line-chart'
 import { Stat, StatList, TabBody, TabCta, TabListSkeleton } from '@/components/panel-layout'
 import { PeriodTabs } from '@/components/period-tabs'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { currencySymbol, formatDay, formatMoney } from '@/lib/format'
 import type { ChartPeriod } from '@/lib/periods'
@@ -19,7 +20,7 @@ const TITLES: Record<DebtHistoryEntry['kind'], string> = {
   repayment: 'Repayment',
 }
 
-/** History tab: balance stats, balance chart, every balance change; Add History and Update Balance. */
+/** History tab: balance stats, balance chart, every balance change; Add History and Update Balance (not for a viewer). */
 export function HistoryTab({ debt, portfolioId }: { debt: Debt; portfolioId: string }) {
   const [period, setPeriod] = useState<ChartPeriod>('1M')
   // Mode outlives `open` so the dialog keeps its title while it animates closed.
@@ -27,6 +28,7 @@ export function HistoryTab({ debt, portfolioId }: { debt: Debt; portfolioId: str
   const { data: entries, isPending } = useDebtHistory(portfolioId, debt.id)
   const { data: chart } = useDebtChart(portfolioId, debt.id, period)
   const opening = entries?.find((e) => e.kind === 'initial')
+  const readOnly = useReadOnly()
 
   return (
     <div className="flex flex-1 flex-col">
@@ -63,24 +65,28 @@ export function HistoryTab({ debt, portfolioId }: { debt: Debt; portfolioId: str
         </div>
       </TabBody>
 
-      <TabCta floating>
-        <Button onClick={() => setDialog({ mode: 'repayment', open: true })}>
-          <PlusCircleIcon className="text-white" />
-          Add History
-        </Button>
-        <Button variant="secondary" onClick={() => setDialog({ mode: 'adjust', open: true })}>
-          <PencilIcon className="size-3.5 text-muted-foreground" aria-hidden />
-          Update Balance
-        </Button>
-      </TabCta>
+      {!readOnly && (
+        <>
+          <TabCta floating>
+            <Button onClick={() => setDialog({ mode: 'repayment', open: true })}>
+              <PlusCircleIcon className="text-white" />
+              Add History
+            </Button>
+            <Button variant="secondary" onClick={() => setDialog({ mode: 'adjust', open: true })}>
+              <PencilIcon className="size-3.5 text-muted-foreground" aria-hidden />
+              Update Balance
+            </Button>
+          </TabCta>
 
-      <BalanceDialog
-        mode={dialog.mode}
-        debt={debt}
-        portfolioId={portfolioId}
-        open={dialog.open}
-        onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
-      />
+          <BalanceDialog
+            mode={dialog.mode}
+            debt={debt}
+            portfolioId={portfolioId}
+            open={dialog.open}
+            onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
+          />
+        </>
+      )}
     </div>
   )
 }

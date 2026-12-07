@@ -2,7 +2,6 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { InviteStep } from '@/features/onboarding'
 import { inviteLinkQuery } from '@/features/portfolios'
 
-// TODO: the invite link is still mocked (see getInviteLink); the backend has no invite-link endpoints yet.
 export const Route = createFileRoute('/onboarding/invite')({
   // Invites need a portfolio to invite into; without one, go create it.
   beforeLoad: ({ search }) => {

@@ -6,7 +6,8 @@ import { SlotDialog } from './slot-dialog'
 
 /**
  * A rule template as a sentence: plain text with blue underlined blanks. Clicking a blank opens its modal (a field
- * or a list); saving reports the new values. Used by the rules table and Add New Rule.
+ * or a list); saving reports the new values. Used by the rules table and Add New Rule. Without `onChange` the blanks
+ * are plain text.
  */
 export function RuleSentence({
   template,
@@ -19,7 +20,8 @@ export function RuleSentence({
 }: {
   template: RuleTemplateId
   values: Record<string, string>
-  onChange: (values: Record<string, string>) => void
+  /** May return a promise (saving to the API): the blank's dialog waits for it */
+  onChange?: (values: Record<string, string>) => Promise<unknown> | void
   currency: string
   options: RuleOptions
   /** Show unfilled blanks in red */
@@ -33,6 +35,14 @@ export function RuleSentence({
       {(RULE_TEMPLATES[template].parts as Part[]).map((part, i) => {
         if (typeof part === 'string') return <span key={i}>{part}</span>
         const value = values[part.key]
+        const text = value ? slotText(part, value, currency, options) : part.placeholder
+        if (!onChange)
+          return (
+            <span key={part.key}>
+              {text}
+              {!value && part.suffix}
+            </span>
+          )
         return (
           <span key={part.key}>
             <button
@@ -43,14 +53,14 @@ export function RuleSentence({
                 highlightEmpty && !value ? 'text-destructive' : 'text-primary-dark',
               )}
             >
-              {value ? slotText(part, value, currency, options) : part.placeholder}
+              {text}
             </button>
             {/* An empty blank keeps its suffix outside the link ("X% per year"); once filled it joins it */}
             {!value && part.suffix}
           </span>
         )
       })}
-      {editing && (
+      {editing && onChange && (
         <SlotDialog
           key={editing.key}
           slot={editing}

@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Callout } from '@/components/callout'
 import { ExportDialog } from '@/components/export-dialog'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ASSET_TYPE_LABELS, ASSET_TYPES, AssetIconDisc, useAssets } from '@/features/assets'
@@ -31,6 +32,7 @@ import {
   type ProjectionMetric,
   type Scenario,
 } from '@/features/projections'
+import { cn } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/api-client'
 
 interface ProjectionsSearch {
@@ -66,7 +68,8 @@ export const Route = createFileRoute('/portfolio/$portfolioId/projections')({
 
 /**
  * Projections: the selected scenario's value at the horizon, every scenario as a curve (or six Time Stamp cards),
- * the scenario tabs, and the selected scenario's rules. The intro opens on the first visit.
+ * the scenario tabs, and the selected scenario's rules. The intro opens on the first visit (not for a viewer, who
+ * can't change anything).
  */
 function ProjectionsPage() {
   const { portfolioId } = Route.useParams()
@@ -77,6 +80,7 @@ function ProjectionsPage() {
   const { toggle, addRule, updateRule, removeRule, updateScenario, removeScenario, seenIntro } = useProjectionMutations(portfolioId)
   const createScenario = useCreateScenario(portfolioId)
   const [creating, setCreating] = useState(false)
+  const readOnly = useReadOnly()
   // Blanks that name an asset or a debt pick from the portfolio's own.
   const { data: assets = [] } = useAssets(portfolioId, null)
   const { data: debts = [] } = useDebts(portfolioId, null)
@@ -106,6 +110,11 @@ function ProjectionsPage() {
   const [adding, setAdding] = useState(false)
 
   const setSearch = (patch: Partial<ProjectionsSearch>) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true })
+  // Says what went wrong, then rethrows so the dialog that asked stays open.
+  const failed = (fallback: string) => (error: unknown) => {
+    toast.error(getErrorMessage(error, fallback))
+    throw error
+  }
   const horizon = search.to ?? THIS_YEAR + DEFAULT_HORIZON
   const active = state.scenarios.find((s) => s.id === search.scenario) ?? state.scenarios[0]
 
@@ -120,6 +129,8 @@ function ProjectionsPage() {
   const activeChart = charts[state.scenarios.indexOf(active)]
   const activePoints = chartOf[active.id]?.points
   const milestones = useProjectionMilestones(portfolioId, active.id, metric, search.view === 'timestamp')
+  // After a change the API works the projection out again: what's on screen is out of date until it's back.
+  const updating = search.view === 'timestamp' ? milestones.isFetching && !!milestones.data : charts.some((c) => c.isFetching && !!c.data)
   const visible = state.scenarios.filter((s) => (shown ?? state.scenarios.map((x) => x.id)).includes(s.id))
 
   return (
@@ -134,6 +145,7 @@ function ProjectionsPage() {
           onHorizonChange={(to) => setSearch({ to })}
           view={search.view ?? 'chart'}
           onViewChange={(view) => setSearch({ view: view === 'timestamp' ? 'timestamp' : undefined })}
+          updating={updating}
         />
 
         {chartOf[active.id]?.warnings.includes('date_of_birth_missing') && (
@@ -152,7 +164,7 @@ function ProjectionsPage() {
           </div>
         )}
 
-        <div className="px-4 pt-4.5 md:px-10">
+        <div aria-busy={updating || undefined} className={cn('px-4 pt-4.5 transition-opacity md:px-10', updating && 'opacity-60')}>
           {search.view === 'timestamp' ? (
             milestones.data || milestones.isError ? (
               // A failed load leaves the cards with dashes.
@@ -186,7 +198,8 @@ function ProjectionsPage() {
           )}
           activeId={active.id}
           onSelect={(scenario) => setSearch({ scenario })}
-          onEdit={(id, patch) => updateScenario.mutate({ id, ...patch })}
+          onEdit={(id, patch) => updateScenario.mutateAsync({ id, ...patch }).catch(failed('Couldn’t save the scenario. Try again.'))}
+          saving={updateScenario.isPending}
           onDelete={(id, done) => {
             // Select the scenario beside it (before, or after for the first) rather than jumping back to the first.
             const i = state.scenarios.findIndex((s) => s.id === id)
@@ -207,9 +220,15 @@ function ProjectionsPage() {
           rules={state.rules.filter((r) => r.scenario_id === active.id)}
           currency={currency}
           options={options}
-          onToggle={(ids, enabled) => toggle.mutate({ ids, enabled })}
-          onChange={(id, values) => updateRule.mutate({ id, values })}
-          onDelete={(id) => removeRule.mutate(id)}
+          onToggle={(ids, enabled) =>
+            toggle.mutate(
+              { ids, enabled },
+              { onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t switch the rule. Try again.')) },
+            )
+          }
+          togglingIds={toggle.isPending ? (toggle.variables?.ids ?? []) : []}
+          onChange={(id, values) => updateRule.mutateAsync({ id, values }).catch(failed('Couldn’t save the rule. Try again.'))}
+          onDelete={(id) => removeRule.mutateAsync(id).catch(failed('Couldn’t delete the rule. Try again.'))}
           onAdd={() => setAdding(true)}
           onExport={() => setExporting(true)}
         />
@@ -217,13 +236,17 @@ function ProjectionsPage() {
           scenarioName={active.name}
           open={adding}
           onOpenChange={setAdding}
-          onAdd={(template, values) => addRule.mutate(newRule(active.id, template, values))}
+          onAdd={(template, values) =>
+            addRule
+              .mutateAsync(newRule(active.id, template, values))
+              .then(() => toast.success('Rule has been added successfully!'), failed('Couldn’t add the rule. Try again.'))
+          }
           currency={currency}
           options={options}
         />
 
         <ProjectionsIntro
-          open={!state.intro_seen}
+          open={!state.intro_seen && !readOnly}
           onOpenChange={(open) => !open && seenIntro.mutate()}
           onCreateScenario={() => setCreating(true)}
         />

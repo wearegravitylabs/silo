@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMe } from '@/features/account'
 import { DashboardOverview, WelcomeModal, type DashboardPeriod } from '@/features/dashboard'
 import { usePortfolio } from '@/features/portfolios'
 import { useSiloAiPanel } from '@/stores/silo-ai-store'
+import { useQuickActions } from './-components/use-quick-actions'
 
 type DashboardSearch = {
   /** Set by onboarding: open the welcome intro once on arrival. */
@@ -17,10 +18,6 @@ export const Route = createFileRoute('/portfolio/$portfolioId/dashboard')({
   component: DashboardPage,
 })
 
-// TODO: temporary — the welcome intro opens on every fresh page load (once per load, not on in-app navigation).
-// Remove once onboarding's ?welcome=true is the only trigger.
-let welcomeShownThisLoad = false
-
 function DashboardPage() {
   const { portfolioId } = Route.useParams()
   const { welcome } = Route.useSearch()
@@ -28,11 +25,8 @@ function DashboardPage() {
   const portfolio = usePortfolio(portfolioId)
   const { data: me } = useMe()
   const openAi = useSiloAiPanel((s) => s.setOpen)
+  const quick = useQuickActions(portfolioId)
   const [period, setPeriod] = useState<DashboardPeriod>('1M')
-  const [firstLoad, setFirstLoad] = useState(() => !welcomeShownThisLoad)
-  useEffect(() => {
-    welcomeShownThisLoad = true
-  }, [])
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -42,18 +36,15 @@ function DashboardPage() {
         firstName={me?.first_name}
         period={period}
         onPeriodChange={setPeriod}
-        // TODO: open Add Asset on the picked type (stock, crypto, real estate) once the sheet takes one.
-        onAddAsset={() => navigate({ to: '/portfolio/$portfolioId/assets', params: { portfolioId }, search: { create: true } })}
-        onAddDebt={() => navigate({ to: '/portfolio/$portfolioId/debts', params: { portfolioId }, search: { create: true } })}
-        onUploadDocument={() => navigate({ to: '/portfolio/$portfolioId/vault', params: { portfolioId } })}
+        onAddAsset={quick.addAsset}
+        onAddDebt={quick.addDebt}
+        onUploadDocument={quick.uploadDocument}
         onTalkToAi={() => openAi(true)}
       />
       <WelcomeModal
-        open={!!welcome || firstLoad}
+        open={!!welcome}
         onOpenChange={(open) => {
-          if (open) return
-          setFirstLoad(false)
-          if (welcome) navigate({ search: (prev) => ({ ...prev, welcome: undefined }), replace: true })
+          if (!open) navigate({ search: (prev) => ({ ...prev, welcome: undefined }), replace: true })
         }}
       />
     </div>

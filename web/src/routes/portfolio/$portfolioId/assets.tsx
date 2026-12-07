@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
 import { MoveFolderDialog } from '@/components/move-folder-dialog'
+import { useReadOnly } from '@/components/read-only'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AssetPanel,
@@ -34,12 +35,15 @@ interface AssetsSearch {
   folder?: string
   /** Open the Create Asset sheet (e.g. from the dashboard's quick actions); with no folder yet, Create Folder first */
   create?: boolean
+  /** With `create`: the asset type to start on (e.g. `crypto_ticker`) */
+  type?: string
 }
 
 export const Route = createFileRoute('/portfolio/$portfolioId/assets')({
   validateSearch: (search: Record<string, unknown>): AssetsSearch => ({
     ...(typeof search.folder === 'string' && { folder: search.folder }),
     ...(search.create === true && { create: true }),
+    ...(search.create === true && typeof search.type === 'string' && { type: search.type }),
   }),
   // Like debts: search is read from location (not loaderDeps) so switching folders keeps the page.
   loader: async ({ context: { queryClient }, params: { portfolioId }, location }) => {
@@ -79,6 +83,8 @@ function AssetsPage() {
   const { create: createFolder } = useFolderMutations(portfolioId, 'asset')
   const counts = useAssetFolderCounts(portfolioId)
   const ask = useAskSiloAi()
+  // A viewer can't create, move or delete (the components leave those out), nor organize folders.
+  const readOnly = useReadOnly()
   const [exporting, setExporting] = useState(false)
   const exportFile = useExportAssets(portfolioId)
   // Kept while the dialogs close. `picked`: a folder made from the Move dialog's Add Folder, preselected there.
@@ -95,7 +101,9 @@ function AssetsPage() {
   const { data: assets = [], isPending, isPlaceholderData } = useAssets(portfolioId, folderId)
   const setSearch = (patch: Partial<AssetsSearch>) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true })
   const setFolder = (id: string) => setSearch({ folder: id })
-  const setCreating = (create: boolean) => setSearch({ create: create || undefined })
+  const setCreating = (create: boolean) => setSearch(create ? { create } : { create: undefined, type: undefined })
+  // ?create (e.g. from the dashboard) does nothing for a viewer.
+  const creating = !!search.create && !readOnly
 
   const moveAsset = (to: string) =>
     moving &&
@@ -150,7 +158,7 @@ function AssetsPage() {
         onSelect={setFolder}
         portfolioId={portfolioId}
         folderType="asset"
-        onOrganize={() => ask('Organize my assets into folders')}
+        onOrganize={readOnly ? undefined : () => ask('Organize my assets into folders')}
         counts={counts}
       >
         <AssetsOverview folderName={folder?.name ?? 'Assets'} assets={assets} currency={currency} loading={isPending} />
@@ -206,7 +214,7 @@ function AssetsPage() {
       <FolderFormDialog open={addingFolder} onOpenChange={setAddingFolder} onSave={addFolder} saving={createFolder.isPending} />
       <FolderFormDialog
         hint="Assets are kept in folders. Create one for this asset first."
-        open={!!search.create && !folderId}
+        open={creating && !folderId}
         onOpenChange={setCreating}
         onSave={addFirstFolder}
         saving={createFolder.isPending}
@@ -215,8 +223,9 @@ function AssetsPage() {
         portfolioId={portfolioId}
         folderId={folderId}
         defaultCurrency={portfolio.base_currency}
-        open={!!search.create && !!folderId}
+        open={creating && !!folderId}
         onOpenChange={setCreating}
+        defaultType={search.type}
         onCreated={() => toast.success('Asset has been created successfully!')}
       />
       <ExportDialog
@@ -225,10 +234,13 @@ function AssetsPage() {
         open={exporting}
         onOpenChange={setExporting}
         onExport={() =>
-          exportFile.mutate(undefined, {
-            onSuccess: () => toast.success('Your assets have been downloaded'),
-            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your assets. Try again.')),
-          })
+          exportFile.mutateAsync().then(
+            () => toast.success('Your assets have been downloaded'),
+            (error) => {
+              toast.error(getErrorMessage(error, 'Couldn’t export your assets. Try again.'))
+              throw error // keeps the dialog open
+            },
+          )
         }
       />
     </AssetsShell>

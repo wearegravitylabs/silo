@@ -45,9 +45,6 @@ export const MOCK_MEMBERS: Member[] = [
   },
 ]
 
-// TODO: the portfolio's real share link from the API
-export const MOCK_SHARE_LINK = 'https://app.silo.com/102345/retirement-portfolio'
-
 /** First name for headings: the member's name, or one guessed from their email ("taiwo.odetola@…" → "Taiwo"). */
 export function firstName(member: { name?: string; email: string }) {
   const raw = member.name?.split(' ')[0] ?? member.email.split('@')[0].split(/[._-]/)[0]

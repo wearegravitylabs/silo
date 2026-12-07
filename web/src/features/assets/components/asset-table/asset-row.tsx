@@ -3,7 +3,6 @@ import { FlagIcon } from 'lucide-react'
 import { ChangeBadge } from '@/components/change-badge'
 import { SelectCell } from '@/components/data-table'
 import { formatMoney } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { ASSET_TYPE_LABELS } from '../../constants'
 import type { AssetItem } from '../../types'
 import { AssetIconDisc } from '../asset-icon-disc'
@@ -34,7 +33,7 @@ export function AssetRow({
   const units = asset.total_quantity != null && asset.ticker ? `${asset.total_quantity.toLocaleString('en-US')} ${asset.ticker}` : null
 
   return (
-    <tr className={cn('h-18 transition-colors', (menuOpen || selected) && 'bg-surface')}>
+    <tr className="h-18" data-active={menuOpen || selected || undefined}>
       <SelectCell checked={selected} onChange={onSelect} label={`Select ${asset.name}`} />
       <td>
         <div className="flex min-w-0 items-center gap-2">

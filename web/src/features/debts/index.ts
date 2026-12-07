@@ -16,3 +16,4 @@ export {
 export type { Debt, DebtsOverview } from './types'
 export { DebtIconDisc } from './components/debt-icon-disc'
 export { DEBT_TYPE_LABELS } from './constants'
+export { toDebt } from './api'

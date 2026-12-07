@@ -7,17 +7,19 @@ import { OtpInput } from '@/components/otp-input'
 import { PasswordInput } from '@/components/password-input'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogBody, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { ApiError, getErrorMessage } from '@/lib/api-client'
 import { MIN_PASSWORD_LENGTH } from '../constants'
 import { useVaultPasswordChange } from '../queries'
 
 const CODE_LENGTH = 6
 
-/** intro: we'll email you → code: enter what we sent → password: choose the new one. */
+/** intro: we'll email you a code → code: enter it → password: the current one and the new one. */
 export type ChangeVaultPasswordStep = 'intro' | 'code' | 'password'
 
 /**
- * Change Vault Password, after proving it's you: send a link + code to `email`, check the code, set the new
- * password. Reopens on the first step.
+ * Change Vault Password, after proving it's you: email a code to `email`, take the code, then the current password and
+ * the new one. The API checks the code and the current password together on the last step; a wrong code goes back to
+ * the code step with the API's message. Reopens on the first step.
  */
 export function ChangeVaultPasswordDialog({
   portfolioId,
@@ -42,28 +44,50 @@ export function ChangeVaultPasswordDialog({
   const [step, setStep] = useState<ChangeVaultPasswordStep>(defaultStep)
   const [code, setCode] = useState(defaultCode)
   const [codeError, setCodeError] = useState(defaultCodeError)
-  const { request, verify, change } = useVaultPasswordChange(portfolioId)
+  const { request, change } = useVaultPasswordChange(portfolioId)
+  const [currentError, setCurrentError] = useState<string>()
 
   const reset = () => {
     setStep('intro')
     setCode('')
     setCodeError(undefined)
+    setCurrentError(undefined)
   }
 
   const sendLink = () =>
     request.mutate(undefined, {
       onSuccess: () => {
-        toast.success('Verification link has been sent successfully!')
+        toast.success(`We’ve sent a code to ${email}`)
         setStep('code')
       },
-      onError: () => toast.error('Couldn’t send the verification link. Try again.'),
+      onError: (err) => toast.error(getErrorMessage(err, 'Couldn’t send the code. Try again.')),
     })
 
-  const checkCode = (e: React.SubmitEvent<HTMLFormElement>) => {
+  // The API checks the code with the change itself, so this only moves on.
+  const takeCode = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (code.length < CODE_LENGTH || verify.isPending) return
-    verify.mutate(code, { onSuccess: () => setStep('password'), onError: (error) => setCodeError(error.message) })
+    if (code.length === CODE_LENGTH) setStep('password')
   }
+
+  const submitChange = (currentPassword: string, password: string) =>
+    change.mutate(
+      { code, currentPassword, password },
+      {
+        onSuccess: () => {
+          toast.success('Vault password has been changed successfully!')
+          onOpenChange(false)
+        },
+        onError: (err) => {
+          const apiCode = err instanceof ApiError ? err.code : undefined
+          if (apiCode === 'INVALID_CODE') {
+            setCodeError(getErrorMessage(err, 'That code is wrong or has expired'))
+            setStep('code')
+          } else if (apiCode === 'INVALID_VAULT_PASSWORD' || err.message === 'Incorrect password') {
+            setCurrentError('Incorrect password')
+          } else toast.error(getErrorMessage(err, 'Couldn’t change the password. Try again.'))
+        },
+      },
+    )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -79,16 +103,16 @@ export function ChangeVaultPasswordDialog({
             </DialogBody>
             <Footer>
               <Button size="xs" loading={request.isPending} loadingText="Sending…" onClick={sendLink}>
-                Send Verification Link
+                Send Code
               </Button>
             </Footer>
           </>
         )}
 
         {step === 'code' && (
-          <form className="contents" onSubmit={checkCode}>
+          <form className="contents" onSubmit={takeCode}>
             <DialogBody className="flex flex-col gap-4">
-              <VerifyCopy email={email} />
+              <VerifyCopy email={email} sent />
               <div>
                 <OtpInput
                   value={code}
@@ -101,10 +125,13 @@ export function ChangeVaultPasswordDialog({
                   className="max-[25rem]:gap-1.5 max-[25rem]:[&>input]:size-10"
                 />
                 {codeError && <FieldError message={codeError} />}
+                <Button variant="link" size="xs" loading={request.isPending} loadingText="Sending…" onClick={sendLink} className="mt-2">
+                  Send a new code
+                </Button>
               </div>
             </DialogBody>
             <Footer>
-              <Button type="submit" size="xs" disabled={code.length < CODE_LENGTH} loading={verify.isPending}>
+              <Button type="submit" size="xs" disabled={code.length < CODE_LENGTH}>
                 Continue
               </Button>
             </Footer>
@@ -115,18 +142,9 @@ export function ChangeVaultPasswordDialog({
           <NewPasswordForm
             defaultPassword={defaultPassword}
             pending={change.isPending}
-            onSubmit={(password) =>
-              change.mutate(
-                { code, password },
-                {
-                  onSuccess: () => {
-                    toast.success('Vault password has been changed successfully!')
-                    onOpenChange(false)
-                  },
-                  onError: (error) => toast.error(error.message),
-                },
-              )
-            }
+            currentError={currentError}
+            onCurrentChange={() => setCurrentError(undefined)}
+            onSubmit={submitChange}
           />
         )}
       </DialogContent>
@@ -134,29 +152,37 @@ export function ChangeVaultPasswordDialog({
   )
 }
 
-function VerifyCopy({ email }: { email: string }) {
+function VerifyCopy({ email, sent }: { email: string; sent?: boolean }) {
   return (
     <div className="flex flex-col gap-2 text-xs leading-5">
       <p>For security reasons, we need to verify it’s you before we complete this action.</p>
-      <p>We’ll send a verification link and code to: {email}</p>
+      <p>{sent ? `Enter the 6-digit code we sent to ${email}` : `We’ll send a 6-digit code to: ${email}`}</p>
     </div>
   )
 }
 
-/** New + confirm. Checked on submit; each field's message clears as it's edited. */
+/**
+ * Current + new + confirm. Checked on submit; each field's message clears as it's edited. `currentError` is the API's
+ * answer about the current password.
+ */
 function NewPasswordForm({
   defaultPassword,
   pending,
+  currentError,
+  onCurrentChange,
   onSubmit,
 }: {
   defaultPassword: string
   pending: boolean
-  onSubmit: (password: string) => void
+  currentError?: string
+  onCurrentChange: () => void
+  onSubmit: (currentPassword: string, password: string) => void
 }) {
+  const [current, setCurrent] = useState('')
   const [password, setPassword] = useState(defaultPassword)
   const [confirm, setConfirm] = useState(defaultPassword && defaultPassword.length >= MIN_PASSWORD_LENGTH ? defaultPassword : '')
   // Gallery: a too-short default shows its error straight away.
-  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>(() =>
+  const [errors, setErrors] = useState<{ current?: string; password?: string; confirm?: string }>(() =>
     defaultPassword && defaultPassword.length < MIN_PASSWORD_LENGTH ? { password: tooShort } : {},
   )
   const id = useId()
@@ -164,16 +190,32 @@ function NewPasswordForm({
   const submit = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     const found = {
+      current: !current ? 'Enter your current vault password' : undefined,
       password: password.length < MIN_PASSWORD_LENGTH ? tooShort : undefined,
       confirm: !confirm ? 'Confirm your new password' : confirm !== password ? 'Passwords don’t match' : undefined,
     }
     setErrors(found)
-    if (!found.password && !found.confirm && !pending) onSubmit(password)
+    if (!found.current && !found.password && !found.confirm && !pending) onSubmit(current, password)
   }
 
   return (
     <form className="contents" onSubmit={submit} noValidate>
       <DialogBody className="flex flex-col gap-4">
+        <FormField label="Current Password" htmlFor={`${id}-current`} error={errors.current ?? currentError}>
+          <PasswordInput
+            id={`${id}-current`}
+            value={current}
+            onChange={(e) => {
+              setCurrent(e.target.value)
+              setErrors((v) => ({ ...v, current: undefined }))
+              onCurrentChange()
+            }}
+            invalid={!!(errors.current ?? currentError)}
+            placeholder="•••••••••••"
+            autoComplete="current-password"
+            autoFocus
+          />
+        </FormField>
         <FormField
           label="New Password"
           htmlFor={`${id}-new`}
@@ -195,7 +237,6 @@ function NewPasswordForm({
             invalid={!!errors.password}
             placeholder="•••••••••••"
             autoComplete="new-password"
-            autoFocus
           />
         </FormField>
         <FormField label="Confirm Password" htmlFor={`${id}-confirm`} error={errors.confirm}>

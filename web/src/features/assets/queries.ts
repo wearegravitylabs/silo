@@ -53,10 +53,10 @@ export const useAssetFolderCounts = (portfolioId: string) => {
 }
 
 /** Ticker search; keeps the last results on screen while the next query loads. */
-export const useTickerSearch = (kind: TickerKind, q: string) =>
+export const useTickerSearch = (portfolioId: string, kind: TickerKind, q: string) =>
   useQuery({
     queryKey: assetKeys.tickerSearch(kind, q),
-    queryFn: () => searchTickers(kind, q),
+    queryFn: () => searchTickers(portfolioId, kind, q),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   })

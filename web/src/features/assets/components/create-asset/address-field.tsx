@@ -7,8 +7,9 @@ import { cn } from '@/lib/utils'
 import { useAddressSearch } from '../../queries'
 
 /**
- * Address typed against Google Places: suggestions drop down from 3 characters; picking one (click, or ↑ ↓ Enter) sets
- * the value. Typing again clears the value until another suggestion is picked, so only real addresses get through.
+ * Address field with suggestions from 3 characters; picking one (click, or ↑ ↓ Enter) fills it in. What's typed counts
+ * too: suggestions are still mock data until Google Places is wired up (needs a Google Maps browser key), so requiring
+ * a pick would block every real address.
  */
 export function AddressField({
   id,
@@ -17,21 +18,19 @@ export function AddressField({
   placeholder,
 }: {
   id?: string
-  /** The picked address; '' until one is */
+  /** The address as typed or picked */
   value: string
   onChange: (address: string) => void
   placeholder?: string
 }) {
-  const [text, setText] = useState(value)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const listId = useId()
-  const query = useDebounce(text, 200)
-  const { data: suggestions = [] } = useAddressSearch(value ? '' : query)
-  const shown = open && !value && suggestions.length > 0
+  const query = useDebounce(value, 200)
+  const { data: suggestions = [] } = useAddressSearch(query)
+  const shown = open && suggestions.length > 0 // picking closes it until you type again
 
   const pick = (address: string) => {
-    setText(address)
     onChange(address)
     setOpen(false)
   }
@@ -62,12 +61,11 @@ export function AddressField({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={shown ? `${listId}-${active}` : undefined}
-            value={text}
+            value={value}
             onChange={(e) => {
-              setText(e.target.value)
+              onChange(e.target.value)
               setActive(0)
               setOpen(true)
-              if (value) onChange('')
             }}
             onKeyDown={onKeyDown}
             onFocus={() => setOpen(true)}

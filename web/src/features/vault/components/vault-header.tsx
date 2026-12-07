@@ -2,8 +2,8 @@ import { CirclePlusIcon, SettingsIcon } from 'lucide-react'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 
-/** "Vault" heading: document count, Settings and Upload Document. */
-export function VaultHeader({ count, onUpload, onSettings }: { count: number; onUpload: () => void; onSettings?: () => void }) {
+/** "Vault" heading: document count, Settings and Upload Document (each left out without its handler). */
+export function VaultHeader({ count, onUpload, onSettings }: { count: number; onUpload?: () => void; onSettings?: () => void }) {
   return (
     <PageHeader
       eyebrow="Vault"
@@ -16,14 +16,18 @@ export function VaultHeader({ count, onUpload, onSettings }: { count: number; on
       }
       actions={
         <>
-          <Button variant="secondary" size="xs" onClick={onSettings}>
-            <SettingsIcon className="size-3.5 text-muted-foreground" aria-hidden />
-            Settings
-          </Button>
-          <Button size="xs" onClick={onUpload}>
-            <CirclePlusIcon className="size-3.5" aria-hidden />
-            Upload Document
-          </Button>
+          {onSettings && (
+            <Button variant="secondary" size="xs" onClick={onSettings}>
+              <SettingsIcon className="size-3.5 text-muted-foreground" aria-hidden />
+              Settings
+            </Button>
+          )}
+          {onUpload && (
+            <Button size="xs" onClick={onUpload}>
+              <CirclePlusIcon className="size-3.5" aria-hidden />
+              Upload Document
+            </Button>
+          )}
         </>
       }
     />

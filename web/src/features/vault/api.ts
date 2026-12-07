@@ -1,15 +1,12 @@
 import { api, uploadWithProgress } from '@/lib/api-client'
-import { mockDelay } from '@/lib/mock'
 import { queryClient } from '@/lib/query-client'
-import { createVault, unwrapKey, verifierFor, type Kdf } from './crypto'
+import { createVault, rewrapKey, unwrapKey, verifierFor, type Kdf } from './crypto'
 import type { VaultDocument, VaultStatus } from './types'
 
 // A real portfolio's vault is the API's: its documents, shared by everyone in the portfolio, and its password, which
 // only ever reaches the API as a verifier (see crypto.ts). Unlocking opens the vault key here, in memory only, so the
 // vault locks again on reload (or after the user's auto-lock time).
 // TODO: files are still uploaded as they are (the API accepts plain files); they're encrypted with the key next.
-const DELAY = 600
-const later = mockDelay(DELAY)
 
 // ─── Password and unlocking ───────────────────────────────────────────────────
 
@@ -27,21 +24,40 @@ interface ApiVaultStatus {
 
 const vaultPath = (portfolioId: string) => `/portfolios/${portfolioId}/vault`
 
-/** Each unlocked vault's key, for this page load only. */
-const keys = new Map<string, { key: CryptoKey; keyVersion: number; lock?: ReturnType<typeof setTimeout> }>()
+/** Each unlocked vault's key, for this page load only; `until` is when auto-lock closes it (by the wall clock). */
+const keys = new Map<string, { key: CryptoKey; keyVersion: number; until?: number; lock?: ReturnType<typeof setTimeout> }>()
+
+/** Forgets the key and its documents; the page shows the lock screen again. */
+function lockNow(portfolioId: string) {
+  clearTimeout(keys.get(portfolioId)?.lock)
+  keys.delete(portfolioId)
+  // vaultKeys (queries.ts): documents are fetched again only after unlocking.
+  queryClient.removeQueries({ queryKey: ['vault', portfolioId, 'documents'] })
+  void queryClient.invalidateQueries({ queryKey: ['vault', portfolioId, 'status'] })
+}
+
+/** True while the vault's key is held and its auto-lock time hasn't passed (it's locked on the spot if it has). */
+function isOpen(portfolioId: string) {
+  const held = keys.get(portfolioId)
+  if (held?.until && Date.now() >= held.until) lockNow(portfolioId)
+  return keys.has(portfolioId)
+}
 
 /** Holds the vault key until reload, or for the user's auto-lock time when they've set one. */
 function keep(portfolioId: string, key: CryptoKey, keyVersion: number, autoLockMinutes: number) {
   clearTimeout(keys.get(portfolioId)?.lock)
-  const lock =
-    autoLockMinutes > 0
-      ? setTimeout(() => {
-          keys.delete(portfolioId)
-          // vaultKeys.status (queries.ts): the page shows the lock screen again.
-          void queryClient.invalidateQueries({ queryKey: ['vault', portfolioId, 'status'] })
-        }, autoLockMinutes * 60_000)
-      : undefined
-  keys.set(portfolioId, { key, keyVersion, lock })
+  const ms = autoLockMinutes * 60_000
+  const until = autoLockMinutes > 0 ? Date.now() + ms : undefined
+  const lock = until ? setTimeout(() => lockNow(portfolioId), ms) : undefined
+  keys.set(portfolioId, { key, keyVersion, until, lock })
+}
+
+// Timers can stall while the computer sleeps (or the tab is frozen), so coming back checks the real time too.
+if (typeof document !== 'undefined') {
+  const recheck = () => [...keys.keys()].forEach(isOpen)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && recheck())
+  window.addEventListener('focus', recheck)
+  window.addEventListener('pageshow', recheck)
 }
 
 // Signing out clears the cache (lib/session): the vault's status goes with it, and so must its key, so a vault never
@@ -55,14 +71,14 @@ queryClient.getQueryCache().subscribe((event) => {
 })
 
 /** The unlocked vault's key, or null while it's locked. */
-export const vaultKey = (portfolioId: string) => keys.get(portfolioId) ?? null
+export const vaultKey = (portfolioId: string) => (isOpen(portfolioId) ? keys.get(portfolioId)! : null)
 
 const fetchStatus = (portfolioId: string) => api<ApiVaultStatus>(`${vaultPath(portfolioId)}/status`)
 const UNLOCKED: VaultStatus = { has_password: true, unlocked: true }
 
 export const getVaultStatus = async (portfolioId: string): Promise<VaultStatus> => {
   const status = await fetchStatus(portfolioId)
-  return { has_password: status.password_set, unlocked: status.password_set && keys.has(portfolioId) }
+  return { has_password: status.password_set, unlocked: status.password_set && isOpen(portfolioId) }
 }
 
 /** Sets the vault password (an owner only) and unlocks the vault. */
@@ -122,17 +138,38 @@ export const deleteVaultDocument = async (portfolioId: string, docId: string) =>
   return null
 }
 
-// Changing the password proves it's you first: a link + code go to the account email, the code is checked, then
-// the new password is set. TODO: no endpoints yet. Mock: any 6-digit code works except "000000".
-const MOCK_INVALID_CODE = '000000'
-const fail = (message: string) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error(message)), DELAY))
+// ─── Changing the password ────────────────────────────────────────────────────
+// It proves it's you twice: a code emailed to the account (checked by the API when the change is sent) and the current
+// password, which also opens the vault key so the browser can lock the same key with the new password. Existing files
+// stay readable.
 
-export const requestVaultPasswordChange = (_portfolioId: string) => later(null)
+/** Emails the owner a code for changing this vault's password. */
+export const requestVaultPasswordChange = async (portfolioId: string) => {
+  await api('/users/me/confirmation-code', { method: 'POST', body: { purpose: 'change_vault_password', portfolio_id: portfolioId } })
+  return null
+}
 
-export const verifyVaultPasswordCode = (_portfolioId: string, code: string) =>
-  code === MOCK_INVALID_CODE ? fail('Invalid code, please try again!') : later(null)
-
-export const changeVaultPassword = (_portfolioId: string, code: string, _password: string): Promise<VaultStatus> => {
-  if (code === MOCK_INVALID_CODE) return fail('Invalid code, please try again!')
-  return later({ has_password: true, unlocked: false })
+/**
+ * Rejects with an ApiError: INVALID_VAULT_PASSWORD (current password wrong), INVALID_CODE (code wrong or expired) or
+ * VAULT_LOCKED (too many wrong passwords).
+ */
+export const changeVaultPassword = async (
+  portfolioId: string,
+  { code, currentPassword, password }: { code: string; currentPassword: string; password: string },
+): Promise<VaultStatus> => {
+  const status = await fetchStatus(portfolioId)
+  if (!status.salt || !status.kdf) throw new Error('This vault has no password yet')
+  const vault = { salt: status.salt, kdf: status.kdf }
+  const oldVerifier = await verifierFor(currentPassword, vault)
+  // The lockbox the current password opens; checking the password here counts toward the wrong-tries limit, as unlocking does.
+  const { wrapped_key } = await api<{ wrapped_key: string }>(`${vaultPath(portfolioId)}/unlock`, {
+    method: 'POST',
+    body: { verifier: oldVerifier },
+  })
+  const key = await unwrapKey(wrapped_key, currentPassword, vault)
+  await api(`${vaultPath(portfolioId)}/password/change`, {
+    method: 'POST',
+    body: { code, old_verifier: oldVerifier, ...(await rewrapKey(key, password)) },
+  })
+  return getVaultStatus(portfolioId) // same key, so an open vault stays open
 }

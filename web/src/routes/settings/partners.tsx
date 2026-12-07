@@ -14,6 +14,7 @@ export const Route = createFileRoute('/settings/partners')({
 
 function PartnersPage() {
   const { data: me } = useMe()
+  const navigate = Route.useNavigate()
   // People belong to a portfolio; settings manage your first (in practice, your only) one's.
   const [portfolio] = usePortfolios()
 
@@ -23,6 +24,7 @@ function PartnersPage() {
         <PartnersSettings
           portfolioId={portfolio.id}
           owner={{ name: `${me.first_name} ${me.last_name}`, email: me.email, avatarUrl: me.avatar_url, joinedAt: me.created_at }}
+          onOpen={(portfolioId) => navigate({ to: '/portfolio/$portfolioId/dashboard', params: { portfolioId } })}
         />
       )}
     </SettingsPage>

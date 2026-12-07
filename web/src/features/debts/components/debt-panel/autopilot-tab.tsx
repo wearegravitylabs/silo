@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Navigation2Icon } from 'lucide-react'
 import { TabBody, TabCta, TabEmpty, TabListSkeleton } from '@/components/panel-layout'
 import { RuleCard } from '@/components/rule-card'
+import { useReadOnly } from '@/components/read-only'
 import { useRuleConfirm } from '@/components/rule-confirm-dialog'
 import { Button } from '@/components/ui/button'
 import { formatDay, formatMoney } from '@/lib/format'
@@ -11,10 +12,14 @@ import { useDebtRuleMutations, useDebtRules } from '../../queries'
 import type { Debt, DebtRule } from '../../types'
 import { RuleDialog } from './rule-dialog'
 
-/** Auto-Pilot tab: the debt's recurring rules (⋯ pause or resume, edit, delete — each confirmed) and Add Rule. `adding` opens the dialog on arrival. */
+/**
+ * Auto-Pilot tab: the debt's recurring rules (⋯ pause or resume, edit, delete — each confirmed) and Add Rule. `adding`
+ * opens the dialog on arrival. A viewer only sees the rules.
+ */
 export function AutopilotTab({ debt, portfolioId, adding = false }: { debt: Debt; portfolioId: string; adding?: boolean }) {
   const [dialog, setDialog] = useState<{ open: boolean; rule: DebtRule | null }>({ open: adding, rule: null })
   const { data: rules, isPending } = useDebtRules(portfolioId, debt.id)
+  const readOnly = useReadOnly()
   const { toggle, remove } = useDebtRuleMutations(portfolioId, debt.id)
   const confirm = useRuleConfirm<DebtRule>({
     toggle: (rule, done) => toggle.mutate(rule, { onSuccess: done }),
@@ -40,21 +45,25 @@ export function AutopilotTab({ debt, portfolioId, adding = false }: { debt: Debt
                 key={rule.id}
                 rule={rule}
                 currency={debt.currency}
-                onToggle={() => confirm.ask(rule, rule.is_active ? 'pause' : 'resume')}
-                onEdit={() => setDialog({ open: true, rule })}
-                onDelete={() => confirm.ask(rule, 'delete')}
+                {...(!readOnly && {
+                  onToggle: () => confirm.ask(rule, rule.is_active ? 'pause' : 'resume'),
+                  onEdit: () => setDialog({ open: true, rule }),
+                  onDelete: () => confirm.ask(rule, 'delete'),
+                })}
               />
             ))}
           </div>
         )}
       </TabBody>
 
-      <TabCta floating>
-        <Button onClick={() => setDialog({ open: true, rule: null })}>
-          <Navigation2Icon className="size-3.5 -rotate-90" aria-hidden />
-          Add Rule
-        </Button>
-      </TabCta>
+      {!readOnly && (
+        <TabCta floating>
+          <Button onClick={() => setDialog({ open: true, rule: null })}>
+            <Navigation2Icon className="size-3.5 -rotate-90" aria-hidden />
+            Add Rule
+          </Button>
+        </TabCta>
+      )}
 
       <RuleDialog
         debt={debt}
@@ -78,9 +87,9 @@ function DebtRuleCard({
 }: {
   rule: DebtRule
   currency: string
-  onToggle: () => void
-  onEdit: () => void
-  onDelete: () => void
+  onToggle?: () => void
+  onEdit?: () => void
+  onDelete?: () => void
 }) {
   const next = nextRun(rule)
   const payment = rule.action === 'payment'

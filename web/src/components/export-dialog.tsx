@@ -16,7 +16,11 @@ const DEFAULT_FORMATS: ExportFormat[] = [
 /** What the API exports assets and debts as. */
 export const CSV_ONLY: ExportFormat[] = [{ value: 'csv', label: 'CSV' }]
 
-/** "Export …" modal: choose a file format, then Export (reports the format and closes) or Close. */
+/**
+ * "Export …" modal: choose a file format, then Export or Close. When `onExport` returns a promise (a real download) the
+ * button spins and the dialog closes once it resolves, staying open if it fails (the caller says why); otherwise it
+ * closes at once.
+ */
 export function ExportDialog({
   title,
   open,
@@ -30,9 +34,22 @@ export function ExportDialog({
   onOpenChange: (open: boolean) => void
   formats?: ExportFormat[]
   defaultFormat?: string
-  onExport?: (format: string) => void
+  onExport?: (format: string) => Promise<unknown> | void
 }) {
   const [format, setFormat] = useState(defaultFormat)
+  const [exporting, setExporting] = useState(false)
+  const exportFile = async () => {
+    if (!format || exporting) return
+    setExporting(true)
+    try {
+      await onExport?.(format)
+      onOpenChange(false)
+    } catch {
+      // stays open; the caller has said what went wrong
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -56,18 +73,11 @@ export function ExportDialog({
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="secondary" size="xs">
+            <Button variant="secondary" size="xs" disabled={exporting}>
               Close
             </Button>
           </DialogClose>
-          <Button
-            size="xs"
-            disabled={!format}
-            onClick={() => {
-              onExport?.(format!)
-              onOpenChange(false)
-            }}
-          >
+          <Button size="xs" disabled={!format} loading={exporting} loadingText="Exporting…" onClick={() => void exportFile()}>
             Export
           </Button>
         </DialogFooter>

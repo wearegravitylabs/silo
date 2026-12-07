@@ -33,7 +33,12 @@ function VerifyEmailPage() {
       onVerify={async (code) => {
         const user = await verifyCode.mutateAsync({ email, code })
         queryClient.setQueryData(meQuery.queryKey, user)
-        await (user.is_onboarded ? navigate({ to: '/' }) : navigate({ to: '/onboarding', search: { invite } }))
+        // Through an invite link, someone with an account goes straight to asking to join.
+        await (user.is_onboarded
+          ? invite
+            ? navigate({ to: '/onboarding/join', search: { invite } })
+            : navigate({ to: '/' })
+          : navigate({ to: '/onboarding', search: { invite } }))
       }}
     />
   )

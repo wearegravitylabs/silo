@@ -31,17 +31,32 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { formatCompactMoney, formatMoney } from '@/lib/format'
 import { signOut } from '@/lib/session'
+import { SUPPORT_MAILTO } from '@/lib/support'
 import { cn } from '@/lib/utils'
 import { useSiloAiPanel } from '@/stores/silo-ai-store'
 import { useSidebarStore } from '@/stores/sidebar-store'
 import { NavLabel, navItemClass, SidebarExpandButton, SidebarFrame, SidebarHeaderToggle } from '@/routes/-components/sidebar-frame'
 
 /** App navigation: portfolio switcher, sections, Silo AI, what's new, user. */
-export function Sidebar({ portfolioId }: { portfolioId: string }) {
-  return <SidebarFrame>{(state) => <SidebarContent portfolioId={portfolioId} {...state} />}</SidebarFrame>
+type Page = 'dashboard' | 'assets' | 'debts' | 'vault' | 'projections'
+
+/** `pages`: the sections you can open in this portfolio (a partner or viewer may not have them all). */
+export function Sidebar({ portfolioId, pages }: { portfolioId: string; pages: readonly Page[] }) {
+  return <SidebarFrame>{(state) => <SidebarContent portfolioId={portfolioId} pages={pages} {...state} />}</SidebarFrame>
 }
 
-function SidebarContent({ portfolioId, collapsed, drawer }: { portfolioId: string; collapsed: boolean; drawer: boolean }) {
+function SidebarContent({
+  portfolioId,
+  pages,
+  collapsed,
+  drawer,
+}: {
+  portfolioId: string
+  pages: readonly Page[]
+  collapsed: boolean
+  drawer: boolean
+}) {
+  const shows = (page: Page) => pages.includes(page)
   return (
     <div className="flex h-full w-full flex-col justify-between">
       <div className="flex flex-col gap-3">
@@ -53,35 +68,45 @@ function SidebarContent({ portfolioId, collapsed, drawer }: { portfolioId: strin
         {collapsed && <SidebarExpandButton />}
 
         <nav className="flex flex-col gap-1.5 px-2" aria-label="Sections">
-          <NavLink
-            to="/portfolio/$portfolioId/dashboard"
-            portfolioId={portfolioId}
-            icon={<HouseIcon />}
-            label="Dashboard"
-            collapsed={collapsed}
-          />
-          <NavLink
-            to="/portfolio/$portfolioId/assets"
-            portfolioId={portfolioId}
-            icon={<CreditCardIcon />}
-            label="Assets"
-            collapsed={collapsed}
-          />
-          <NavLink
-            to="/portfolio/$portfolioId/debts"
-            portfolioId={portfolioId}
-            icon={<BanknoteIcon />}
-            label="Debts"
-            collapsed={collapsed}
-          />
-          <NavLink to="/portfolio/$portfolioId/vault" portfolioId={portfolioId} icon={<LockIcon />} label="Vault" collapsed={collapsed} />
-          <NavLink
-            to="/portfolio/$portfolioId/projections"
-            portfolioId={portfolioId}
-            icon={<ChevronsRightIcon />}
-            label="Projections"
-            collapsed={collapsed}
-          />
+          {shows('dashboard') && (
+            <NavLink
+              to="/portfolio/$portfolioId/dashboard"
+              portfolioId={portfolioId}
+              icon={<HouseIcon />}
+              label="Dashboard"
+              collapsed={collapsed}
+            />
+          )}
+          {shows('assets') && (
+            <NavLink
+              to="/portfolio/$portfolioId/assets"
+              portfolioId={portfolioId}
+              icon={<CreditCardIcon />}
+              label="Assets"
+              collapsed={collapsed}
+            />
+          )}
+          {shows('debts') && (
+            <NavLink
+              to="/portfolio/$portfolioId/debts"
+              portfolioId={portfolioId}
+              icon={<BanknoteIcon />}
+              label="Debts"
+              collapsed={collapsed}
+            />
+          )}
+          {shows('vault') && (
+            <NavLink to="/portfolio/$portfolioId/vault" portfolioId={portfolioId} icon={<LockIcon />} label="Vault" collapsed={collapsed} />
+          )}
+          {shows('projections') && (
+            <NavLink
+              to="/portfolio/$portfolioId/projections"
+              portfolioId={portfolioId}
+              icon={<ChevronsRightIcon />}
+              label="Projections"
+              collapsed={collapsed}
+            />
+          )}
         </nav>
       </div>
 
@@ -95,12 +120,7 @@ function SidebarContent({ portfolioId, collapsed, drawer }: { portfolioId: strin
         <div className={cn('flex h-14 items-center py-4', collapsed ? 'justify-center' : 'justify-between px-4')}>
           <UserMenu />
           {!collapsed && (
-            <a
-              href="mailto:support@silo.app"
-              aria-label="Help"
-              title="Help"
-              className="text-muted-foreground transition-opacity hover:opacity-70"
-            >
+            <a href={SUPPORT_MAILTO} aria-label="Help" title="Help" className="text-muted-foreground transition-opacity hover:opacity-70">
               <CircleHelpIcon className="size-4" />
             </a>
           )}

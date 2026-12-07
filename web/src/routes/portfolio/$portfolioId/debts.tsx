@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/api-client'
 import { CSV_ONLY, ExportDialog } from '@/components/export-dialog'
 import { MoveFolderDialog } from '@/components/move-folder-dialog'
+import { useReadOnly } from '@/components/read-only'
 import { toastDone } from '@/components/ui/sonner'
 import {
   AddDebtSheet,
@@ -81,6 +82,8 @@ function DebtsPage() {
   const move = useMoveDebt(portfolioId)
   const { create: createFolder } = useFolderMutations(portfolioId, 'debt')
   const ask = useAskSiloAi()
+  // A viewer can't add, move or delete (the components leave those out), nor organize folders.
+  const readOnly = useReadOnly()
   const [exporting, setExporting] = useState(false)
   const exportFile = useExportDebts(portfolioId)
   // The opened debt outlives `open` so the panel can animate closed; `n` gives each opening a fresh panel.
@@ -97,6 +100,8 @@ function DebtsPage() {
   const setSearch = (patch: Partial<DebtsSearch>) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true })
   const setFolder = (folder: string) => setSearch({ folder })
   const setCreating = (create: boolean) => setSearch({ create: create || undefined })
+  // ?create (e.g. from the dashboard) does nothing for a viewer.
+  const creating = !!search.create && !readOnly
   const opened = panel && debts.find((d) => d.id === panel.id)
 
   // Add Debt with no folder yet: the new folder is selected, which opens the sheet on it.
@@ -159,7 +164,7 @@ function DebtsPage() {
         onSelect={setFolder}
         portfolioId={portfolioId}
         folderType="debt"
-        onOrganize={() => ask('Organize my debts into folders')}
+        onOrganize={readOnly ? undefined : () => ask('Organize my debts into folders')}
         counts={counts}
       />
       {/* Keyed by folder so filters, search and selection start fresh in each folder. */}
@@ -211,7 +216,7 @@ function DebtsPage() {
       <FolderFormDialog open={addingFolder} onOpenChange={setAddingFolder} onSave={addFolder} saving={createFolder.isPending} />
       <FolderFormDialog
         hint="Debts are kept in folders. Create one for this debt first."
-        open={!!search.create && !folderId}
+        open={creating && !folderId}
         onOpenChange={setCreating}
         onSave={addFirstFolder}
         saving={createFolder.isPending}
@@ -220,7 +225,7 @@ function DebtsPage() {
         portfolioId={portfolioId}
         folderId={folderId}
         defaultCurrency={portfolio.base_currency}
-        open={!!search.create && !!folderId}
+        open={creating && !!folderId}
         onOpenChange={setCreating}
         onAdded={() => toast.success('Debt has been added successfully!')}
       />
@@ -230,10 +235,13 @@ function DebtsPage() {
         open={exporting}
         onOpenChange={setExporting}
         onExport={() =>
-          exportFile.mutate(undefined, {
-            onSuccess: () => toast.success('Your debts have been downloaded'),
-            onError: (error) => toast.error(getErrorMessage(error, 'Couldn’t export your debts. Try again.')),
-          })
+          exportFile.mutateAsync().then(
+            () => toast.success('Your debts have been downloaded'),
+            (error) => {
+              toast.error(getErrorMessage(error, 'Couldn’t export your debts. Try again.'))
+              throw error // keeps the dialog open
+            },
+          )
         }
       />
     </DebtsShell>

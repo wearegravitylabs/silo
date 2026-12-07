@@ -71,7 +71,7 @@ function groupsFor(text: string): Group[] {
 
 /**
  * ⌘K palette: search quick actions and suggestions, "@" to scope to a section, or type anything to ask
- * Silo AI. UI only for now — selecting closes the palette and reports the choice through onSelect.
+ * Silo AI. Selecting closes the palette and reports the choice through onSelect.
  */
 export function CommandPalette({
   open,

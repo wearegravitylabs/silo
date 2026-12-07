@@ -1,11 +1,12 @@
 import { CirclePlusIcon, UploadIcon } from 'lucide-react'
 import { ChangeText } from '@/components/change-text'
 import { PageHeader } from '@/components/page-header'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { formatMoney } from '@/lib/format'
 import { useAssetsOverview } from '../queries'
 
-/** "Assets" heading: portfolio asset total, its 1M change, Export and Create Asset actions. */
+/** "Assets" heading: portfolio asset total, its 1M change, Export and Create Asset actions (no Create for a viewer). */
 export function AssetsSummaryHeader({
   portfolioId,
   onExport,
@@ -17,6 +18,7 @@ export function AssetsSummaryHeader({
   onCreate?: () => void
 }) {
   const overview = useAssetsOverview(portfolioId)
+  const readOnly = useReadOnly()
 
   return (
     <PageHeader
@@ -34,10 +36,12 @@ export function AssetsSummaryHeader({
             <UploadIcon className="size-3.5 text-muted-foreground" aria-hidden />
             Export
           </Button>
-          <Button onClick={onCreate} disabled={!onCreate} className="px-3.5">
-            <CirclePlusIcon className="size-3.5" aria-hidden />
-            Create Asset
-          </Button>
+          {!readOnly && (
+            <Button onClick={onCreate} disabled={!onCreate} className="px-3.5">
+              <CirclePlusIcon className="size-3.5" aria-hidden />
+              Create Asset
+            </Button>
+          )}
         </>
       }
     />

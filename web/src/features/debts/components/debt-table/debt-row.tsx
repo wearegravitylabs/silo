@@ -3,7 +3,6 @@ import { FlagIcon } from 'lucide-react'
 import { ChangeBadge } from '@/components/change-badge'
 import { SelectCell } from '@/components/data-table'
 import { formatMoney } from '@/lib/format'
-import { cn } from '@/lib/utils'
 import { DEBT_TYPE_LABELS, FREQUENCY_LABELS } from '../../constants'
 import type { Debt } from '../../types'
 import { DebtIconDisc } from '../debt-icon-disc'
@@ -31,7 +30,7 @@ export function DebtRow({
   const schedule = debt.has_schedule && debt.frequency ? FREQUENCY_LABELS[debt.frequency] : '--'
 
   return (
-    <tr className={cn('h-18 transition-colors', (menuOpen || selected) && 'bg-surface')}>
+    <tr className="h-18" data-active={menuOpen || selected || undefined}>
       <SelectCell checked={selected} onChange={onSelect} label={`Select ${debt.name}`} />
       <td>
         <div className="flex min-w-0 items-center gap-2">

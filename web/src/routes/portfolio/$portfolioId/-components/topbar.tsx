@@ -1,21 +1,40 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useMe, UserAvatar } from '@/features/account'
-import { CommandPalette } from '@/features/command-palette'
-import { CurrencySelector, usePortfolio } from '@/features/portfolios'
-import { ShareModal } from '@/features/sharing'
+import { CommandPalette, type PaletteSelection } from '@/features/command-palette'
+import { CurrencySelector, inviteLinkQuery, usePortfolio } from '@/features/portfolios'
+import { PortfolioShareModal } from '@/features/sharing'
 import { AiSparkleIcon, RefreshIcon, SearchIcon } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useSiloAiPanel } from '@/stores/silo-ai-store'
 import { SidebarMenuButton } from '@/routes/-components/sidebar-frame'
+import { useAskSiloAi } from '@/features/silo-ai'
+import { useQuickActions } from './use-quick-actions'
 
-/** App header (pinned by the shell): menu (mobile), search (⌘K palette) with Silo AI, last sync, currency, user, Share. */
-export function Topbar({ portfolioId }: { portfolioId: string }) {
+/**
+ * App header (pinned by the shell): menu (mobile), search (⌘K palette) with Silo AI, last sync, currency, user, and
+ * Share (`canShare`: the portfolio's owners).
+ */
+export function Topbar({ portfolioId, canShare }: { portfolioId: string; canShare: boolean }) {
   const portfolio = usePortfolio(portfolioId)
   const toggleAi = useSiloAiPanel((s) => s.toggle)
   const { data: me } = useMe()
   const [sharing, setSharing] = useState(false)
+  // The invite link is made the first time it's asked for, so only once the owner opens Share.
+  const { data: inviteLink } = useQuery({ ...inviteLinkQuery(portfolioId), enabled: canShare && sharing })
   const [searching, setSearching] = useState(false)
+  const quick = useQuickActions(portfolioId)
+  const ask = useAskSiloAi()
+  // The palette's quick actions go where the dashboard's do; anything typed or suggested goes to Silo AI.
+  const PALETTE_ACTIONS: Record<string, () => void> = {
+    'add-stock': () => quick.addAsset('stock'),
+    'add-crypto': () => quick.addAsset('crypto'),
+    'add-real-estate': () => quick.addAsset('real_estate'),
+    'add-debt': quick.addDebt,
+    'upload-document': quick.uploadDocument,
+  }
+  const onPaletteSelect = (s: PaletteSelection) => (s.kind === 'action' ? PALETTE_ACTIONS[s.action.id]?.() : ask(s.prompt))
 
   // ⌘K / Ctrl+K toggles the command palette from anywhere in the app.
   useEffect(() => {
@@ -85,11 +104,15 @@ export function Topbar({ portfolioId }: { portfolioId: string }) {
               <UserAvatar className="size-7 text-[10px] tracking-normal" />
             </span>
           </Tooltip>
-          <Button variant="secondary" className="shadow-elevated" onClick={() => setSharing(true)}>
-            Share
-          </Button>
-          {me && (
-            <ShareModal
+          {canShare && (
+            <Button variant="secondary" className="shadow-elevated" onClick={() => setSharing(true)}>
+              Share
+            </Button>
+          )}
+          {canShare && me && (
+            <PortfolioShareModal
+              portfolioId={portfolioId}
+              inviteLink={inviteLink}
               open={sharing}
               onOpenChange={setSharing}
               owner={{ name: `${me.first_name} ${me.last_name}`, email: me.email, avatarUrl: me.avatar_url }}
@@ -97,7 +120,7 @@ export function Topbar({ portfolioId }: { portfolioId: string }) {
           )}
         </div>
       </div>
-      <CommandPalette open={searching} onOpenChange={setSearching} />
+      <CommandPalette open={searching} onOpenChange={setSearching} onSelect={onPaletteSelect} />
     </header>
   )
 }

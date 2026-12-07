@@ -15,6 +15,8 @@ export interface AssetItem {
   ticker: string | null
   logo_url: string | null
   investability: Investability
+  /** False for types whose investability the API presets (stocks, crypto, real estate, …) */
+  investability_editable: boolean
   /** Value of the part you own, in `converted_currency` */
   owned_value_converted: number
   converted_currency: string
@@ -58,14 +60,18 @@ export type TickerKind = 'stock' | 'crypto'
 
 /** A stock or coin found by ticker search, with its latest price. */
 export interface TickerResult {
+  /** What the API knows it by: a stock's symbol ("MSFT"), a coin's CoinGecko id ("bitcoin") */
   ticker: string
+  /** A coin's code to show ("BTC"); stocks show their ticker */
+  symbol?: string
   name: string
   logo_url: string | null
-  price: number
+  /** Today's price; null for coins (the API prices each purchase on its date when it's added) */
+  price: number | null
   currency: string
-  /** Change over the last day, in `currency` and % */
-  change: number
-  change_pct: number
+  /** Change over the last day, in `currency` and %; null when unknown */
+  change: number | null
+  change_pct: number | null
   /** Stock market it's listed on (the API prices stocks per market) */
   country?: 'US' | 'NG'
 }
@@ -86,8 +92,15 @@ export interface CreateAssetInput {
   name: string
   logo_url: string | null
   currency: string
-  /** Manual: the price per unit you entered. Listed: today's price (each purchase is priced on its date). */
-  price: number
+  /**
+   * Manual: the price per unit you entered. Listed: today's price, used when the API can't price a purchase on its
+   * date; null for coins (then `paid` must be given instead).
+   */
+  price: number | null
+  /** Listed coins: the price you paid per coin, for every purchase (otherwise the API prices each on its date) */
+  paid?: number
+  /** Listed coins: the code to show ("BTC"), kept with the asset */
+  symbol?: string
   lots: AssetLotInput[]
   /** Listed stocks: the market (see TickerResult) */
   country?: 'US' | 'NG'

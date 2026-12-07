@@ -9,7 +9,6 @@ import {
   requestVaultPasswordChange,
   unlockVault,
   uploadVaultDocument,
-  verifyVaultPasswordCode,
 } from './api'
 import type { VaultStatus } from './types'
 
@@ -27,7 +26,8 @@ export const vaultDocumentsQuery = (portfolioId: string) =>
 /** Password set / unlocked. Suspends — preload with `vaultStatusQuery` in the route loader. */
 export const useVaultStatus = (portfolioId: string) => useSuspenseQuery(vaultStatusQuery(portfolioId)).data
 
-export const useVaultDocuments = (portfolioId: string) => useQuery(vaultDocumentsQuery(portfolioId))
+/** The vault's documents; `enabled` false while it's locked, so nothing about them loads before unlocking. */
+export const useVaultDocuments = (portfolioId: string, enabled = true) => useQuery({ ...vaultDocumentsQuery(portfolioId), enabled })
 
 /** Create the password or unlock with it; either way the vault opens. */
 const useVaultAccess = (portfolioId: string, access: (portfolioId: string, password: string) => Promise<VaultStatus>) => {
@@ -49,14 +49,13 @@ export const useVaultDocumentMutations = (portfolioId: string) => {
   }
 }
 
-/** Change Vault Password: send the code, check it, then set the new password (which locks the vault). */
+/** Change Vault Password: email the code, then change it with the code and the current password. */
 export const useVaultPasswordChange = (portfolioId: string) => {
   const qc = useQueryClient()
   return {
     request: useMutation({ mutationFn: () => requestVaultPasswordChange(portfolioId) }),
-    verify: useMutation({ mutationFn: (code: string) => verifyVaultPasswordCode(portfolioId, code) }),
     change: useMutation({
-      mutationFn: ({ code, password }: { code: string; password: string }) => changeVaultPassword(portfolioId, code, password),
+      mutationFn: (input: { code: string; currentPassword: string; password: string }) => changeVaultPassword(portfolioId, input),
       onSuccess: (status) => qc.setQueryData(vaultKeys.status(portfolioId), status),
     }),
   }

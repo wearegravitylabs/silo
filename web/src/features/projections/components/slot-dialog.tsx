@@ -19,7 +19,9 @@ const YEARS = Array.from({ length: 51 }, (_, i) => String(THIS_YEAR + i))
 
 /**
  * Fills one rule blank: a labelled field (Value, Time Frame, Year, Date, Duration, Category) or a searchable list of
- * cards (asset type, asset, debt). Save Changes reports the value once it's valid. Mount with `key` per opening.
+ * cards (asset type, asset, debt). Save Changes reports the value once it's valid; when `onSave` returns a promise
+ * (saving to the API) the button spins and the dialog closes once it resolves, staying open if it fails (the caller
+ * says why). Mount with `key` per opening.
  */
 export function SlotDialog({
   slot,
@@ -34,16 +36,22 @@ export function SlotDialog({
   value: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSave: (value: string) => void
+  onSave: (value: string) => Promise<unknown> | void
   currency: string
   options: RuleOptions
 }) {
   const [draft, setDraft] = useState(value)
+  const [saving, setSaving] = useState(false)
   const result = validate(slot, draft)
-  const save = () => {
-    if (result == null) return
-    onSave(result)
-    onOpenChange(false)
+  const save = async () => {
+    if (result == null || saving) return
+    setSaving(true)
+    try {
+      await onSave(result)
+      onOpenChange(false)
+    } catch {
+      setSaving(false) // stays open; the caller has said what went wrong
+    }
   }
 
   return (
@@ -56,7 +64,7 @@ export function SlotDialog({
           className="contents"
           onSubmit={(e) => {
             e.preventDefault()
-            save()
+            void save()
           }}
         >
           {slot.editor === 'list' ? (
@@ -72,7 +80,7 @@ export function SlotDialog({
                 Close
               </Button>
             </DialogClose>
-            <Button type="submit" size="xs" disabled={result == null}>
+            <Button type="submit" size="xs" disabled={result == null} loading={saving} loadingText="Saving…">
               Save Changes
             </Button>
           </DialogFooter>

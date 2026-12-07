@@ -96,8 +96,8 @@ export interface CreatableAssetType {
 }
 
 /** Create Asset → Choose an Asset Type, in the design's order (two columns, read across). */
-/** Kinds the API can't add yet (crypto tickers, bank and exchange connections): shown as unavailable. */
-export const UNAVAILABLE_ASSET_TYPES = ['crypto_ticker', 'bank', 'crypto_wallet']
+/** Kinds the API can't add yet (bank and exchange connections): shown as unavailable. */
+export const UNAVAILABLE_ASSET_TYPES = ['bank', 'crypto_wallet']
 
 export const CREATABLE_ASSET_TYPES: CreatableAssetType[] = [
   { id: 'stock_ticker', label: 'Stocks Tickers', Icon: AppleIcon, enabled: true },

@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { SheetContent } from '@/components/ui/sheet'
 
 /**
- * Right-hand detail panel (asset, debt): ✕ and a ⋮ menu on top, then one scroller — the disc, title and properties
+ * Right-hand detail panel (asset, debt): ✕ and a ⋮ menu (when there is one) on top, then one scroller — the disc, title and properties
  * scroll away, the tab bar sticks, and the active tab (`children`) fills the rest; each tab's CTA sticks to the bottom.
  */
 export function DetailPanel<T extends string>({
@@ -26,8 +26,8 @@ export function DetailPanel<T extends string>({
   title: string
   /** The round mark above the title */
   disc: ReactNode
-  /** ⋮ menu items (DropdownMenuItem) */
-  menu: ReactNode
+  /** ⋮ menu items (DropdownMenuItem); none, no ⋮ */
+  menu?: ReactNode
   /** The PropertyList under the title */
   properties: ReactNode
   tabs: PanelTab<T>[]
@@ -46,17 +46,19 @@ export function DetailPanel<T extends string>({
           >
             <CloseIcon />
           </DialogClose>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={`${title} actions`}
-              className="-mr-1 flex size-7 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 aria-expanded:bg-accent"
-            >
-              <DotsVerticalIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              {menu}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {menu && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={`${title} actions`}
+                className="-mr-1 flex size-7 items-center justify-center rounded-lg outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/40 aria-expanded:bg-accent"
+              >
+                <DotsVerticalIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {menu}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">

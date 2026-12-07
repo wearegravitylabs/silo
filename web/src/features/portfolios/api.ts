@@ -1,7 +1,5 @@
-import { api } from '@/lib/api-client'
+import { api, ApiError } from '@/lib/api-client'
 import type { CreatePortfolioInput, Currency, Invitation, Portfolio, UpdatePortfolioInput } from './types'
-
-const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export const listPortfolios = async () => {
   const page = await api<{ items: Portfolio[] | null }>('/portfolios', { params: { size: 100 } })
@@ -23,35 +21,56 @@ export const deletePortfolio = async ({ id, code }: { id: string; code: string }
   await api(`/portfolios/${id}`, { method: 'DELETE', body: { code } })
 }
 
-/** Stop being a partner of a portfolio; it stays for everyone else. */
-// TODO: no endpoint yet (removing a member is owner-only), so leaving always fails with the usual error toast.
-// Real call: api(`/portfolios/${id}/members/${me.id}`, { method: 'DELETE' })
-export const leavePortfolio = async (_id: string) => {
-  await delay(600)
-  throw new Error('Leaving a portfolio isn’t available yet')
+/** Stop being a partner of a portfolio; it stays for everyone else. The API refuses its last owner (LAST_OWNER). */
+export const leavePortfolio = async (id: string) => {
+  await api(`/portfolios/${id}/leave`, { method: 'POST' })
 }
 
 export const listCurrencies = () => api<Currency[] | null>('/currencies').then((d) => d ?? [])
 
-// TODO: mocked until the backend has invitations. Expected endpoints:
-// GET /portfolios/:id/invite-link, GET /invitations/:token, POST /invitations/:token/requests
+// Invite links: one per portfolio (its owner's), at APP_BASE_URL/join/<token>. Anyone with it can ask to join;
+// the owner approves or declines in the Share modal or Settings → Partners.
 
-/** Shareable link that starts the invited flow. Points at this app so the mock flow can be clicked through. */
-export const getInviteLink = async (portfolioId: string): Promise<string> => {
-  await delay(300)
-  return `${window.location.origin}/invite/${portfolioId}`
+interface ApiInviteLink {
+  token: string
+  role: 'editor' | 'viewer'
+  url: string
 }
 
+/** The portfolio's invite link, made the first time it's asked for (owners only). */
+export const getInviteLink = async (portfolioId: string): Promise<string> => {
+  const path = `/portfolios/${portfolioId}/invite-link`
+  const link = (await api<ApiInviteLink | null>(path)) ?? (await api<ApiInviteLink>(path, { method: 'POST' }))
+  return link.url
+}
+
+interface ApiInvitePreview {
+  portfolio_id: string
+  portfolio_name: string
+  image_url: string | null
+  invited_by: string
+  role: 'owner' | 'editor' | 'viewer'
+}
+
+/** What an invite link points at; anyone can look. Rejects with INVALID_LINK for a link that's off or replaced. */
 export const getInvite = async (token: string): Promise<Invitation> => {
-  await delay(300)
+  const p = await api<ApiInvitePreview>(`/invite-links/${token}`)
   return {
     token,
-    portfolio: { id: token, name: 'Retirement portfolio', image_url: 'avatar:lime' },
-    owner: { first_name: 'Daniel', last_name: 'Okafor', avatar_url: null },
+    portfolio: { id: p.portfolio_id, name: p.portfolio_name, image_url: p.image_url },
+    invitedBy: p.invited_by,
+    role: p.role === 'editor' ? 'partner' : 'viewer',
   }
 }
 
-/** Ask the owner to let this user in. Access is granted only once they approve. */
-export const requestToJoin = async (_token: string) => {
-  await delay(800)
+/**
+ * Ask the owner to let this user in; access comes once they approve. Asking again, or already being in, answers
+ * MEMBER_ALREADY_EXISTS, which counts as done.
+ */
+export const requestToJoin = async (token: string) => {
+  try {
+    await api(`/invite-links/${token}/request`, { method: 'POST' })
+  } catch (err) {
+    if (!(err instanceof ApiError && err.code === 'MEMBER_ALREADY_EXISTS')) throw err
+  }
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Dialog } from '@/components/ui/dialog'
 import { SheetContent } from '@/components/ui/sheet'
-import { getErrorMessage } from '@/lib/api-client'
+import { parseNumber } from '@/components/number-input'
+import { ApiError, getErrorMessage } from '@/lib/api-client'
 import { UNAVAILABLE_ASSET_TYPES } from '../../constants'
 import { useAssetMutations } from '../../queries'
 import type { AssetItem, TickerResult } from '../../types'
@@ -31,6 +32,8 @@ interface Props {
   onOpenChange: (open: boolean) => void
   /** After the asset is saved (e.g. to show a toast). The sheet closes itself. */
   onCreated?: (asset: AssetItem) => void
+  /** Open straight on this asset type's flow (e.g. "Add Crypto" from quick actions); Back still leads to the type list */
+  defaultType?: string
 }
 
 /** Types with their own flow beyond the ticker ones. */
@@ -47,7 +50,7 @@ const FLOWS: Record<string, (props: FlowProps) => React.ReactNode> = {
 
 /**
  * Full-height Create Asset sheet: asset type → its flow — search (stocks, crypto) → quantities, or Add Ticker; real
- * estate; a domain; physical valuables (kind → details). Every open starts over.
+ * estate; a domain; physical valuables (kind → details). Every open starts over, on `defaultType`'s flow when given.
  */
 export function CreateAssetSheet({ open, onOpenChange, ...props }: Props) {
   return (
@@ -60,9 +63,14 @@ export function CreateAssetSheet({ open, onOpenChange, ...props }: Props) {
   )
 }
 
-function CreateAssetFlow({ defaultCurrency = 'USD', ...props }: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
-  const [type, setType] = useState<string | null>(null)
-  const [started, setStarted] = useState(false)
+function CreateAssetFlow({
+  defaultCurrency = 'USD',
+  defaultType,
+  ...props
+}: Omit<Props, 'open' | 'onOpenChange'> & { onClose: () => void }) {
+  const startOn = defaultType && !UNAVAILABLE_ASSET_TYPES.includes(defaultType) ? defaultType : null
+  const [type, setType] = useState<string | null>(startOn)
+  const [started, setStarted] = useState(!!startOn)
   const ticker = kindForType(type)
   const Flow = type ? FLOWS[type] : undefined
   const flowProps: FlowProps = { ...props, defaultCurrency, onBack: () => setStarted(false) }
@@ -85,7 +93,10 @@ function CreateAssetFlow({ defaultCurrency = 'USD', ...props }: Omit<Props, 'ope
   )
 }
 
-/** Search → details, or search → Add Ticker, for one kind (stocks or crypto). */
+/**
+ * Search → details, or search → Add Ticker, for one kind (stocks or crypto). A coin's purchases are priced by the API
+ * on their dates; when it can't find a price, the details ask for what you paid.
+ */
 function TickerFlow({
   config,
   portfolioId,
@@ -99,6 +110,8 @@ function TickerFlow({
   const [query, setQuery] = useState('')
   const [ticker, setTicker] = useState<TickerResult | null>(null)
   const lots = useLots(config.quantity)
+  // A coin: the price paid per coin, as typed (optional until the API can't price a purchase).
+  const [paid, setPaid] = useState('')
   // Separate purchases, so switching between a listed and a manual one doesn't carry them over.
   const manual = useManualTicker(config, defaultCurrency)
   const { create } = useAssetMutations(portfolioId)
@@ -121,28 +134,47 @@ function TickerFlow({
         logo_url: ticker.logo_url,
         currency: ticker.currency,
         price: ticker.price,
+        paid: parseNumber(paid) || undefined,
+        symbol: ticker.symbol,
         country: ticker.country,
         lots: lots.toLots(),
       },
       done,
     )
   const error = create.error ? getErrorMessage(create.error, 'Couldn’t create the asset. Try again.') : undefined
+  const needsPaid = create.error instanceof ApiError && create.error.code === 'ACQUISITION_PRICE_REQUIRED'
 
   return (
     <>
       <SheetHeader progress={step === 'search' ? 0.5 : 1} />
       {step === 'details' && ticker ? (
-        <TickerDetailsStep config={config} ticker={ticker} lots={lots} creating={create.isPending} error={error} onCreate={submit} />
+        <TickerDetailsStep
+          config={config}
+          ticker={ticker}
+          lots={lots}
+          paid={paid}
+          onPaidChange={setPaid}
+          needsPaid={needsPaid}
+          creating={create.isPending}
+          error={error}
+          onCreate={submit}
+        />
       ) : step === 'manual' ? (
         <ManualTickerStep config={config} form={manual} creating={create.isPending} error={error} onCreate={submitManual} />
       ) : (
         <StepBody>
           <TickerSearchStep
+            portfolioId={portfolioId}
             config={config}
             query={query}
             onQueryChange={setQuery}
             selected={ticker}
-            onSelect={setTicker}
+            onSelect={(t) => {
+              // A new pick starts clean: no earlier error or price paid.
+              create.reset()
+              setPaid('')
+              setTicker(t)
+            }}
             onAddManually={() => {
               create.reset()
               setStep('manual')

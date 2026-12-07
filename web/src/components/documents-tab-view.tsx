@@ -6,6 +6,7 @@ import { FileTypeIcon } from '@/components/file-type-icon'
 import { DotsIcon } from '@/components/icons'
 import { TabBody, TabCta, TabEmpty, TabListSkeleton } from '@/components/panel-layout'
 import { ProgressLine } from '@/components/progress-line'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toastDone } from '@/components/ui/sonner'
@@ -22,7 +23,7 @@ export interface PanelDocument {
 /**
  * Documents tab of a detail panel (asset, debt): the files (⋯ download, or delete after a confirm) and any uploads in
  * progress (with a bar; trash cancels), with toasts. Upload with the button or by dropping files on the tab. The
- * caller owns the data (uploads: `useDocumentUploads`, which also checks the size limit).
+ * caller owns the data (uploads: `useDocumentUploads`, which also checks the size limit). A viewer can only download.
  */
 export function DocumentsTabView({
   documents,
@@ -46,18 +47,21 @@ export function DocumentsTabView({
   onCancelUpload?: (uploadId: string) => void
 }) {
   const fileInput = useRef<HTMLInputElement>(null)
+  const readOnly = useReadOnly()
   const [dragging, setDragging] = useState(false)
   const uploadAll = (files: FileList | null) => Array.from(files ?? []).forEach(onUpload)
   const empty = !documents?.length && !uploads.length
   // Kept while the confirm closes.
   const [deleting, setDeleting] = useState<{ id: string; open: boolean } | null>(null)
 
+  // One toast from "Preparing download…" to the result: the menu has closed, so this shows the wait for the link.
   const download = async (doc: PanelDocument) => {
+    const id = toast.loading('Preparing download…')
     try {
       await onDownload(doc)
-      toast.success('Document has started downloading')
+      toast.success('Document has started downloading', { id })
     } catch {
-      toast.error('Something went wrong. Please try again.')
+      toast.error('Something went wrong. Please try again.', { id })
     }
   }
 
@@ -65,7 +69,7 @@ export function DocumentsTabView({
     <div
       className="flex flex-1 flex-col"
       onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes('Files')) return
+        if (readOnly || !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         setDragging(true)
       }}
@@ -75,7 +79,7 @@ export function DocumentsTabView({
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
-        uploadAll(e.dataTransfer.files)
+        if (!readOnly) uploadAll(e.dataTransfer.files)
       }}
     >
       <input
@@ -92,7 +96,11 @@ export function DocumentsTabView({
         {loading ? (
           <TabListSkeleton rows={1} className="h-20" />
         ) : empty ? (
-          <TabEmpty title="No Document Yet" body="Drag and drop or Click upload button to upload a document" bodyClassName="max-w-56" />
+          <TabEmpty
+            title="No Document Yet"
+            body={readOnly ? 'Once a document is added, it will appear here' : 'Drag and drop or Click upload button to upload a document'}
+            bodyClassName="max-w-56"
+          />
         ) : (
           <ul className="flex flex-col gap-2.5">
             {uploads.map((up) => (
@@ -133,10 +141,12 @@ export function DocumentsTabView({
                       <DownloadIcon className="size-4" />
                       Download Document
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => setDeleting({ id: doc.id, open: true })}>
-                      <Trash2Icon className="size-4" />
-                      Delete Document
-                    </DropdownMenuItem>
+                    {!readOnly && (
+                      <DropdownMenuItem onSelect={() => setDeleting({ id: doc.id, open: true })}>
+                        <Trash2Icon className="size-4" />
+                        Delete Document
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </li>
@@ -145,12 +155,14 @@ export function DocumentsTabView({
         )}
       </TabBody>
 
-      <TabCta floating>
-        <Button onClick={() => fileInput.current?.click()}>
-          <UploadIcon className="size-3.5" aria-hidden />
-          Upload Document
-        </Button>
-      </TabCta>
+      {!readOnly && (
+        <TabCta floating>
+          <Button onClick={() => fileInput.current?.click()}>
+            <UploadIcon className="size-3.5" aria-hidden />
+            Upload Document
+          </Button>
+        </TabCta>
+      )}
 
       <ConfirmDialog
         open={!!deleting?.open}

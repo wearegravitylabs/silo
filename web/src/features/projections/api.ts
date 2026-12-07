@@ -135,7 +135,8 @@ function toRule(r: ApiRule): ProjectionRule | null {
 /** Colours for scenarios saved without one, by position. */
 const SCENARIO_COLORS = ['var(--color-primary-dark)', 'var(--color-highlight)']
 
-const toScenario = (s: ApiScenario, index: number): Scenario => ({
+/** A scenario from the API's shape (also what a public link sends). */
+export const toScenario = (s: ApiScenario, index: number): Scenario => ({
   id: s.id,
   portfolio_id: s.portfolio_id,
   name: s.name,
@@ -210,14 +211,25 @@ export async function getProjectionChart(
   years: number,
   metric: ProjectionMetric,
 ): Promise<ProjectionChart> {
-  const chart = await api<{
-    points: ApiPoint[] | null
-    change_amount: number
-    change_pct: number | null
-    change_amount_with_cash: number
-    change_pct_with_cash: number | null
-    warnings: string[] | null
-  }>(`${scenariosPath(portfolioId)}/${scenarioId}/chart`, { method: 'POST', body: { years_ahead: years } })
+  const chart = await api<ApiChart>(`${scenariosPath(portfolioId)}/${scenarioId}/chart`, {
+    method: 'POST',
+    body: { years_ahead: years },
+  })
+  return toProjectionChart(chart, metric)
+}
+
+/** A scenario's projection as the API gives it. */
+interface ApiChart {
+  points: ApiPoint[] | null
+  change_amount: number
+  change_pct: number | null
+  change_amount_with_cash: number
+  change_pct_with_cash: number | null
+  warnings: string[] | null
+}
+
+/** A projection from the API's shape (also what a public link sends), valued as `metric` asks. */
+export function toProjectionChart(chart: ApiChart, metric: ProjectionMetric): ProjectionChart {
   const cash = metric === 'net_worth_cash'
   return {
     points: (chart.points ?? []).map((p) => pointAt(p.month, p, metric)),

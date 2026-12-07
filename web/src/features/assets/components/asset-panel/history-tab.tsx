@@ -6,6 +6,7 @@ import { PlusCircleIcon } from '@/components/icons'
 import { LineChart } from '@/components/line-chart'
 import { Stat, StatList, TabBody, TabCta, TabListSkeleton } from '@/components/panel-layout'
 import { PeriodTabs } from '@/components/period-tabs'
+import { useReadOnly } from '@/components/read-only'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { currencySymbol, formatDay, formatMoney } from '@/lib/format'
@@ -19,11 +20,12 @@ import { UpdatePriceDialog } from './update-price-dialog'
 
 /**
  * History tab: the value chart and every change. Ticker assets: what's invested and held, purchases marked on the
- * chart, and Add History. The rest: the acquisition price, price changes, and Update Price.
+ * chart, and Add History. The rest: the acquisition price, price changes, and Update Price. A viewer can't add or update.
  */
 export function HistoryTab({ asset, portfolioId }: { asset: AssetItem; portfolioId: string }) {
   const [period, setPeriod] = useState<ChartPeriod>('1M')
   const [editing, setEditing] = useState(false)
+  const readOnly = useReadOnly()
   const { data: entries, isPending } = useAssetHistory(portfolioId, asset.id)
   const { data: stats } = useAssetStats(portfolioId, asset.id)
   const { data: chart } = useAssetChart(portfolioId, asset.id, period)
@@ -91,14 +93,16 @@ export function HistoryTab({ asset, portfolioId }: { asset: AssetItem; portfolio
         </div>
       </TabBody>
 
-      <TabCta floating>
-        <Button onClick={() => setEditing(true)}>
-          {units ? <PlusCircleIcon className="text-white" /> : <PencilIcon className="size-3.5" aria-hidden />}
-          {units ? 'Add History' : 'Update Price'}
-        </Button>
-      </TabCta>
+      {!readOnly && (
+        <TabCta floating>
+          <Button onClick={() => setEditing(true)}>
+            {units ? <PlusCircleIcon className="text-white" /> : <PencilIcon className="size-3.5" aria-hidden />}
+            {units ? 'Add History' : 'Update Price'}
+          </Button>
+        </TabCta>
+      )}
 
-      {units ? (
+      {readOnly ? null : units ? (
         <AddHistoryDialog asset={asset} portfolioId={portfolioId} open={editing} onOpenChange={setEditing} />
       ) : (
         <UpdatePriceDialog asset={asset} portfolioId={portfolioId} open={editing} onOpenChange={setEditing} />

@@ -139,7 +139,8 @@ export function DataTable<K extends string>({
 
       <div
         className={cn(
-          'flex min-h-0 flex-col rounded-2xl border border-border bg-surface transition-opacity',
+          // Clipped so nothing inside pokes past the rounded border
+          'flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-opacity',
           empty && 'flex-1',
           dimmed && 'opacity-60',
         )}
@@ -187,9 +188,11 @@ export function DataTable<K extends string>({
                 </th>
               </tr>
             </thead>
-            {/* The rows sit on a white inset panel; the grey ground shows around it. */}
+            {/* The rows sit on a white inset panel; the grey ground shows around it. The white is painted on the cells
+                (not tbody), so its rounded top corners really are round; the frame clips the bottom ones. A row with
+                data-active (selected, or its menu open) is highlighted. */}
             {!empty && (
-              <tbody className="bg-card [&>tr+tr>td]:border-t [&>tr+tr>td]:border-border [&>tr:first-child>td:first-child]:rounded-tl-xl [&>tr:first-child>td:last-child]:rounded-tr-xl [&>tr:last-child>td:first-child]:rounded-bl-xl [&>tr:last-child>td:last-child]:rounded-br-xl">
+              <tbody className="[&>tr+tr>td]:border-t [&>tr+tr>td]:border-border [&>tr:first-child>td:first-child]:rounded-tl-xl [&>tr:first-child>td:last-child]:rounded-tr-xl [&>tr>td]:bg-card [&>tr>td]:transition-colors [&>tr[data-active]>td]:bg-surface">
                 {loading ? skeleton : children}
               </tbody>
             )}

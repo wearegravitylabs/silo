@@ -1,10 +1,12 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { signOut } from '@/lib/session'
+import { hasSession, signOut } from '@/lib/session'
 import {
   checkEmail,
+  confirmEmailChange,
   deleteAccount,
   getMe,
   getNotificationChannels,
+  getVaultAutoLock,
   getViewerInviteAccess,
   onboard,
   removeAvatar,
@@ -12,6 +14,7 @@ import {
   requestEmailChange,
   updateNotificationChannels,
   updateProfile,
+  updateVaultAutoLock,
   updateViewerInviteAccess,
   upgradePlan,
   uploadAvatar,
@@ -42,6 +45,17 @@ export const useRemoveAvatar = () => useUserMutation(removeAvatar)
 
 export const useCheckEmail = () => useMutation({ mutationFn: checkEmail })
 export const useRequestEmailChange = () => useMutation({ mutationFn: requestEmailChange })
+
+/** Opens the emailed change-email link; signed in, the profile shows the new address straight away. */
+export const useConfirmEmailChange = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: confirmEmailChange,
+    onSuccess: (user) => {
+      if (hasSession()) qc.setQueryData(meQuery.queryKey, user)
+    },
+  })
+}
 export const useRequestDeletionCode = () => useMutation({ mutationFn: requestDeletionCode })
 
 /** Deletes the account and signs out, dropping every cached query: nothing of it should outlive the account. */
@@ -86,3 +100,11 @@ export const useViewerInviteAccess = () => useQuery(viewerInviteAccessQuery)
 
 export const useUpdateViewerInviteAccess = () =>
   useOptimisticSetting(viewerInviteAccessQuery.queryKey, updateViewerInviteAccess, (_old: ViewerInviteAccess, next) => next)
+
+export const vaultAutoLockQuery = queryOptions({ queryKey: ['me', 'vault-auto-lock'], queryFn: getVaultAutoLock })
+
+/** Minutes before an unlocked vault locks again (0 = never). */
+export const useVaultAutoLock = () => useQuery(vaultAutoLockQuery)
+
+export const useUpdateVaultAutoLock = () =>
+  useOptimisticSetting(vaultAutoLockQuery.queryKey, updateVaultAutoLock, (_old: number, next: number) => next)

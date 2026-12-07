@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/api-client'
 import { DangerZone, DangerZoneItem } from '@/components/danger-zone'
 import { FormField } from '@/components/form-field'
 import { InfoDotIcon } from '@/components/icons'
@@ -9,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { toastDone } from '@/components/ui/sonner'
 import { Tooltip } from '@/components/ui/tooltip'
 import { UnsavedChangesBar } from '@/components/unsaved-changes-bar'
-import { portfolioUrl } from '../lib'
 import { useDeletePortfolio, useLeavePortfolio, useRequestPortfolioDeletionCode } from '../queries'
 import type { Portfolio } from '../types'
 import { AvatarPopoverPicker } from './avatar-popover-picker'
@@ -63,7 +63,7 @@ export function PortfolioSettings({
         toastDone('You have left the portfolio successfully!')
         goOn()
       },
-      onError: () => toast.error('Couldn’t leave this portfolio. Try again.'),
+      onError: (err) => toast.error(getErrorMessage(err, 'Couldn’t leave this portfolio. Try again.')),
     })
 
   const startDeletion = () => {
@@ -123,10 +123,6 @@ export function PortfolioSettings({
             disabled={!isOwner}
             className={LOCKED}
           />
-        </FormField>
-
-        <FormField label="Portfolio url" htmlFor={`${id}-url`}>
-          <Input id={`${id}-url`} value={portfolioUrl(draft.name)} readOnly className="cursor-default text-muted-foreground" />
         </FormField>
 
         {/* Lets Enter in any field save, like the bar's button */}
