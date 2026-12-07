@@ -4,13 +4,12 @@ import { FormField } from '@/components/form-field'
 import { InfoDotIcon } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { portfolioSlug, portfolioUrl } from '../lib'
 import { useCreatePortfolio } from '../queries'
 import type { Portfolio } from '../types'
 import { AvatarPicker, avatarImageUrl, type AvatarId } from './avatar-picker'
 import { CurrencyField } from './currency-field'
 
-/** Settings → Create a portfolio: avatar card, name, base currency, its link (from the name), Create Portfolio. */
+/** Settings → Create a portfolio: avatar card, name, base currency, Create Portfolio. */
 export function NewPortfolioForm({
   defaultCurrency = 'USD',
   onCreated,
@@ -60,16 +59,6 @@ export function NewPortfolioForm({
           }
         >
           <CurrencyField id={`${id}-currency`} value={currency} onChange={setCurrency} />
-        </FormField>
-
-        <FormField label="Portfolio URL" htmlFor={`${id}-url`}>
-          <Input
-            id={`${id}-url`}
-            value={portfolioSlug(name) ? portfolioUrl(name) : ''}
-            placeholder="https://"
-            readOnly
-            className="cursor-default text-muted-foreground placeholder:text-muted-foreground"
-          />
         </FormField>
 
         <Button type="submit" size="lg" disabled={!ready} loading={create.isPending} loadingText="Creating…" className="mt-6 w-full">

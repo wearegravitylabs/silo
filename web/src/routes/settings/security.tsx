@@ -15,7 +15,8 @@ export const Route = createFileRoute('/settings/security')({
 
 function SecurityPage() {
   const { data: me } = useMe()
-  // Vaults belong to portfolios; settings manage your first (in practice, your only) one's.
+  // Vaults belong to portfolios; this page manages your first one's. Each vault's own Settings (on its Vault page)
+  // manages that one.
   const [portfolio] = usePortfolios()
 
   return (
