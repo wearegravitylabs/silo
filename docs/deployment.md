@@ -199,7 +199,7 @@ at build time, if you chose Option B).
 | `JWT_SIGNING_SECRET` | 32-byte hex. Generate with `make genkey` |
 | `ENCRYPTION_KEY` | 32-byte hex, AES-256. Generate with `make genkey` |
 | `APP_ENV` | `production` — also switches Gin into release mode |
-| `APP_BASE_URL` | Public URL of the frontend. Used to build magic-link URLs in emails |
+| `APP_BASE_URL` | Public URL of the frontend (e.g. `https://silo.example.com`). Builds every link in emails — invites, sign-up, access requests. The API won't start while it still says `CHANGEME` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed frontend origins |
 | `RESEND_API_KEY` | From [resend.com/api-keys](https://resend.com/api-keys) |
 | `RESEND_FROM_EMAIL` | Must be on a domain you verified in Resend |

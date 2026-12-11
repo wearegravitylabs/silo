@@ -60,6 +60,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The app builds invite and public links from its own address instead of the API's `url`, so they are right even when `APP_BASE_URL` is wrong
+- The API won't start while `APP_BASE_URL` or `CORS_ALLOWED_ORIGINS` still holds the `CHANGEME` placeholder (or `APP_BASE_URL` has no `http(s)://`), and warns when `APP_BASE_URL` is empty
+- Dev server: `API_PROXY_TARGET` in `web/.env.local` points the `/api` proxy at another API (e.g. a deployed one); the proxy drops the browser's `Origin` so that API's CORS list doesn't refuse it
+
 - Caller scoping (`callerID`) propagated through all service and store layers to prevent cross-portfolio data leaks
 - Portfolio role authorization moved to middleware layer
 - Asset folder assignment is now required on creation (`folder_id`)

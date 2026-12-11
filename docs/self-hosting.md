@@ -56,6 +56,7 @@ stop Silo working properly if they are missing.
 
 | Service | Needed for | Required? | Where to get it |
 |---------|-----------|-----------|-----------------|
+| Frontend address (`APP_BASE_URL`, `CORS_ALLOWED_ORIGINS`) | Links in emails (invites, sign-up, access requests) and letting the frontend call the API | Required | The address people open Silo at, e.g. `https://silo.example.com`. See [Frontend address](#frontend-address) |
 | PostgreSQL | All data | Required | Included in `docker compose` |
 | Signing keys (`JWT_SIGNING_SECRET`, `ENCRYPTION_KEY`) | Login and the encrypted Vault | Required | `make genkey` |
 | Object storage (MinIO, R2 or S3) | Document uploads, the Vault, asset images | Required for uploads | MinIO is included in `docker compose`; see [File Storage](#file-storage) |
@@ -93,6 +94,28 @@ Three background jobs run inside the API every day, so you don't need an externa
 scheduler: auto-pilot rules, a stock price refresh (needs the NGN Market key) and a
 currency rate refresh (needs the exchangerate-api key). With several API replicas, a database
 lock makes sure each job runs once.
+
+## Frontend address
+
+Two settings tell the API where the frontend lives. Set both to the address people
+type in their browser — the frontend's, not the API's:
+
+```bash
+APP_BASE_URL=https://silo.example.com
+CORS_ALLOWED_ORIGINS=https://silo.example.com
+```
+
+- `APP_BASE_URL` builds every link Silo emails: invites, sign-up confirmation,
+  access requests. It has to be right, because an email has no other way to know
+  where the frontend is.
+- `CORS_ALLOWED_ORIGINS` lets the frontend call the API when they are on different
+  addresses. Comma-separate several. Not needed when the frontend serves the API
+  under its own `/api` (the default Docker and Render setups).
+- The copyable links in the app (invite link, public link) are built by the
+  frontend from its own address, so they are right even before you set these.
+- The API refuses to start while either still says `CHANGEME`, and warns when
+  `APP_BASE_URL` is empty. Links made before a fix keep the old address: revoke and
+  make new ones in the app.
 
 ## Configuration
 

@@ -57,6 +57,16 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
+	// Links in emails and the frontend's access depend on these; stop now
+	// rather than send people links that go nowhere.
+	urlWarnings, urlErr := environment.CheckPublicURLs(env)
+	if urlErr != nil {
+		log.Fatal().Err(urlErr).Msg("fix the frontend address settings")
+	}
+	for _, w := range urlWarnings {
+		log.Warn().Msg(w)
+	}
+
 	// ─── Data Layer ───────────────────────────────────────────────────────────────
 	storage := store.New(env)
 

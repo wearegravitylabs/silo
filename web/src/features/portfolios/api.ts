@@ -1,3 +1,4 @@
+import { appLink } from '@/lib/api'
 import { api, ApiError } from '@/lib/api-client'
 import type { CreatePortfolioInput, Currency, Invitation, Portfolio, UpdatePortfolioInput } from './types'
 
@@ -28,7 +29,7 @@ export const leavePortfolio = async (id: string) => {
 
 export const listCurrencies = () => api<Currency[] | null>('/currencies').then((d) => d ?? [])
 
-// Invite links: one per portfolio (its owner's), at APP_BASE_URL/join/<token>. Anyone with it can ask to join;
+// Invite links: one per portfolio (its owner's), at <this app>/join/<token>. Anyone with it can ask to join;
 // the owner approves or declines in the Share modal or Settings → Partners.
 
 interface ApiInviteLink {
@@ -41,7 +42,8 @@ interface ApiInviteLink {
 export const getInviteLink = async (portfolioId: string): Promise<string> => {
   const path = `/portfolios/${portfolioId}/invite-link`
   const link = (await api<ApiInviteLink | null>(path)) ?? (await api<ApiInviteLink>(path, { method: 'POST' }))
-  return link.url
+  // Built from the token on this app's own address, not the API's url (which needs APP_BASE_URL set right).
+  return appLink(`/join/${link.token}`)
 }
 
 interface ApiInvitePreview {

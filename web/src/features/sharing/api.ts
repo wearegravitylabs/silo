@@ -1,3 +1,4 @@
+import { appLink } from '@/lib/api'
 import { api } from '@/lib/api-client'
 import type { AccessRole, Member, MemberInput, SectionKey } from './types'
 
@@ -192,14 +193,25 @@ export interface PublicLink {
 const publicLinkPath = (portfolioId: string) => `/portfolios/${portfolioId}/public-link`
 
 /** The portfolio's public link, or null when it has none. */
-export const getPublicLink = async (portfolioId: string) => (await api<PublicLink | null>(publicLinkPath(portfolioId))) ?? null
+interface ApiPublicLink {
+  token: string
+  sections: PublicSection[]
+}
+
+// Built from the token on this app's own address, not the API's url (which needs APP_BASE_URL set right).
+const toPublicLink = (l: ApiPublicLink): PublicLink => ({ url: appLink(`/share/${l.token}`), sections: l.sections })
+
+export const getPublicLink = async (portfolioId: string) => {
+  const link = await api<ApiPublicLink | null>(publicLinkPath(portfolioId))
+  return link ? toPublicLink(link) : null
+}
 
 /**
  * Makes a public link for these sections, replacing the old one (whose address stops working). Rejects with
  * PUBLIC_LINKS_DISABLED while the owner has "viewers must sign up" on.
  */
-export const createPublicLink = (portfolioId: string, sections: PublicSection[]) =>
-  api<PublicLink>(publicLinkPath(portfolioId), { method: 'POST', body: { sections } })
+export const createPublicLink = async (portfolioId: string, sections: PublicSection[]) =>
+  toPublicLink(await api<ApiPublicLink>(publicLinkPath(portfolioId), { method: 'POST', body: { sections } }))
 
 export const revokePublicLink = async (portfolioId: string) => {
   await api(publicLinkPath(portfolioId), { method: 'DELETE' })
